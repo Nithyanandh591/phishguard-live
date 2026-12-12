@@ -1,0 +1,11 @@
+{
+  "contract_version": 1,
+  "sensitivity": {
+    "relaxed":  { "warn": 0.60, "block": 0.90 },
+    "balanced": { "warn": 0.50, "block": 0.85 },
+    "strict":   { "warn": 0.40, "block": 0.75 }
+  },
+  "default_sensitivity": "balanced",
+  "latency_budget_ms": { "url": 20, "page": 150 },
+  "voice": { "enabled": false, "window_seconds": null, "threshold": null }
+}
