@@ -1,0 +1,13 @@
+{
+  "sbi": ["sbi.co.in", "onlinesbi.sbi", "sbi.bank.in"],
+  "hdfc": ["hdfcbank.com"],
+  "icici": ["icicibank.com"],
+  "axis": ["axisbank.com"],
+  "paytm": ["paytm.com"],
+  "phonepe": ["phonepe.com"],
+  "google": ["google.com", "gmail.com"],
+  "microsoft": ["microsoft.com", "live.com", "office.com"],
+  "amazon": ["amazon.com", "amazon.in"],
+  "paypal": ["paypal.com"],
+  "demobank": ["localhost"]
+}

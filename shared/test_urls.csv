@@ -1,0 +1,21 @@
+url,label,note
+https://www.google.com/,0,benign homepage
+https://github.com/login,0,benign login page
+https://en.wikipedia.org/wiki/Phishing,0,benign long path
+https://www.amazon.in/gp/cart/view.html?ref_=nav_cart,0,benign query
+https://accounts.google.com/signin/v2/identifier?hl=en&flowName=GlifWebSignIn,0,benign subdomain and params
+https://www.onlinesbi.sbi/,0,benign brand site
+https://paytm.com/,0,benign brand site
+http://localhost:5173/,0,dev server and nonstandard port
+https://www.hdfcbank.com/personal/pay/cards,0,benign path depth
+https://mail.google.com/mail/u/0/#inbox,0,fragment is dropped
+http://192.168.10.25/login/verify.php,1,IP host
+http://secure-demobank-login.xyz/account/verify?id=12345,1,brand keyword plus suspicious TLD
+https://xn--80ak6aa92e.com/,1,punycode homoglyph
+http://paypal.com.account-update.example-secure.top/webscr?cmd=_login,1,brand in subdomain
+https://upi-kyc-update.in.net/verify/pan?ref=SBI,1,UPI and KYC lure
+http://sbi-netbanking.com@203.0.113.7/login,1,at symbol trick
+https://hdfc-bank-rewards.click/redeem/points/claim/now?user=abc&token=xyz&r=%2Flogin,1,deep path and percent encoding
+http://courier-delivery-fee.top:8080/track/pay?awb=881723,1,courier lure and nonstandard port
+http://localhost:8080/demobank/login.html,1,local demo page for the DemoBank test
+https://microsoft-support-alert.web.app/call-now,1,tech-support lure

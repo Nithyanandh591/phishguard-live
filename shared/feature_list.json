@@ -1,0 +1,11 @@
+{
+  "contract_version": 1,
+  "features": [
+    "url_length", "host_length", "path_length", "query_length",
+    "num_dots_host", "num_hyphens_host", "digit_ratio_host", "subdomain_depth",
+    "has_ip_host", "has_at_symbol", "is_https", "has_punycode",
+    "host_entropy", "suspicious_tld", "brand_in_nonbrand_domain",
+    "suspicious_keyword_count", "path_depth", "num_query_params",
+    "has_nonstandard_port", "num_percent_encodings"
+  ]
+}
