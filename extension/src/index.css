@@ -1,0 +1,22 @@
+body {
+  margin: 0;
+  width: 280px;
+  font-family: system-ui, sans-serif;
+  background: #ffffff;
+  color: #111827;
+}
+
+.popup {
+  padding: 16px;
+}
+
+h1 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+p {
+  font-size: 13px;
+  margin: 0;
+  color: #555;
+}

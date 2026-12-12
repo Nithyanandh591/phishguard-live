@@ -1,0 +1,1 @@
+console.log('PhishGuard Live service worker started')
