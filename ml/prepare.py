@@ -2,17 +2,9 @@ import glob, pathlib
 import pandas as pd, tldextract
 from urllib.parse import urlsplit, urlunsplit
 from sklearn.model_selection import GroupShuffleSplit
-
+from features import canonicalize
 extract = tldextract.TLDExtract(include_psl_private_domains=True)
 
-def clean(url):
-    try:
-        p = urlsplit(url.strip())
-        if p.scheme.lower() not in ("http", "https") or not p.netloc:
-            return None
-        return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path or "/", p.query, ""))
-    except ValueError:
-        return None
 
 def domain_of(url):
     e = extract(url)
@@ -24,7 +16,7 @@ for f in glob.glob("data/raw/openphish_*.txt") + glob.glob("data/raw/phishing_db
 rows += [(u, 0) for u in pd.read_csv("data/raw/legit.csv").url]
 
 df = pd.DataFrame(rows, columns=["url", "label"])
-df["url"] = df.url.map(clean)
+df["url"] = df.url.map(canonicalize)
 df = df.dropna()
 
 # drop URLs that appear with both labels, then exact duplicates
