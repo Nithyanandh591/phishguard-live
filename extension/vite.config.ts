@@ -23,6 +23,7 @@ export default defineConfig({
       input: {
         popup: resolve(fileURLToPath(new URL('.', import.meta.url)), 'index.html'),
         warning: resolve(fileURLToPath(new URL('.', import.meta.url)), 'warning.html'),
+        offscreen: resolve(fileURLToPath(new URL('.', import.meta.url)), 'offscreen.html'),
       },
     },
   },

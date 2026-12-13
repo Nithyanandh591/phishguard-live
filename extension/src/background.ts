@@ -1,5 +1,6 @@
 import { getHttpUrlHost, isProceedAnywayMessage, type ProceedAnywayResponse } from './lib/messages'
 import { setTemporaryBypass } from './lib/storage'
+import { infer } from './lib/inferenceClient'
 
 console.log('PhishGuard Live service worker started')
 
@@ -13,6 +14,14 @@ async function handleProceedAnyway(message: unknown): Promise<ProceedAnywayRespo
 }
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'TEST_INFER') {
+    if (sender.id !== chrome.runtime.id) {
+      sendResponse({ ok: false, error: 'unauthorized inference request' })
+      return false
+    }
+    void infer(new Float32Array(20).fill(1)).then(sendResponse)
+    return true
+  }
   if (!isProceedAnywayMessage(message)) return false
   if (sender.id !== chrome.runtime.id) {
     sendResponse({ ok: false } satisfies ProceedAnywayResponse)

@@ -6,7 +6,7 @@ export default defineManifest({
   version: '0.1.0',
   action: { default_popup: 'index.html' },
   background: { service_worker: 'src/background.ts', type: 'module' },
-  permissions: ['storage'],
+  permissions: ['storage', 'offscreen'],
   host_permissions: ['<all_urls>'],
   content_security_policy: {
     extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
