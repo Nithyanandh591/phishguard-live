@@ -1,3 +1,5 @@
+import { canonicalizeUrl } from './canonicalize'
+
 export type ReasonCode =
   | 'KNOWN_PHISHING'
   | 'URL_MODEL_HIGH'
@@ -48,4 +50,11 @@ export function isProceedAnywayMessage(value: unknown): value is ProceedAnywayMe
   return message.type === 'PROCEED_ANYWAY' &&
     typeof message.host === 'string' &&
     typeof message.url === 'string'
+}
+/** Returns a canonical host only for HTTP(S) destinations suitable for a bypass. */
+export function getHttpUrlHost(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 4096) return null
+  const parsed = canonicalizeUrl(value)
+  if (!parsed.valid || !parsed.host || (parsed.scheme !== 'http' && parsed.scheme !== 'https')) return null
+  return parsed.host
 }

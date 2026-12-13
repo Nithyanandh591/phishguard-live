@@ -35,6 +35,9 @@ describe('warning query parsing', () => {
     '?url=https%3A%2F%2Fexample.com&score=1.1&verdict=warn',
     '?url=https%3A%2F%2Fexample.com&score=0.5&verdict=allow',
     '?url=https%3A%2F%2Fexample.com%0Atext&score=0.5&verdict=warn',
+    '?url=javascript%3Aalert(1)&score=0.5&reasons=&verdict=warn',
+    '?url=data%3Atext%2Fhtml%2Chello&score=0.5&reasons=&verdict=warn',
+    '?url=chrome-extension%3A%2F%2Fabcdef%2Findex.html&score=0.5&reasons=&verdict=warn',
   ])('rejects invalid query: %s', (search) => {
     expect(parseWarningParams(search)).toBeNull()
   })

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getReasonMessage } from '../lib/reasonMessages'
-import { type ProceedAnywayMessage, type ProceedAnywayResponse } from '../lib/messages'
+import { getHttpUrlHost, type ProceedAnywayMessage, type ProceedAnywayResponse } from '../lib/messages'
 import { parseWarningParams } from './params'
 
 export default function WarningPage() {
@@ -15,12 +15,17 @@ export default function WarningPage() {
 
   async function proceedAnyway(): Promise<void> {
     if (!params || isProceeding) return
+    const host = getHttpUrlHost(params.url)
+    if (!host || host !== params.host) {
+      setError('Only valid HTTP or HTTPS destinations can be opened from this warning.')
+      return
+    }
     setIsProceeding(true)
     setError('')
     try {
       const message: ProceedAnywayMessage = {
         type: 'PROCEED_ANYWAY',
-        host: params.host,
+        host,
         url: params.url,
       }
       const response = await chrome.runtime.sendMessage<ProceedAnywayMessage, ProceedAnywayResponse>(message)
@@ -104,7 +109,7 @@ export default function WarningPage() {
             onClick={() => void proceedAnyway()}
             type="button"
           >
-            {isProceeding ? 'Saving temporary bypass…' : 'Proceed anyway'}
+            {isProceeding ? 'Saving temporary bypass...' : 'Proceed anyway'}
           </button>
         </div>
         <p className="bypass-note">Proceeding saves a temporary bypass for this host for five minutes.</p>
