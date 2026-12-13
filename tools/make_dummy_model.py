@@ -4,8 +4,8 @@ from onnx import helper, TensorProto, numpy_helper
 
 N = 20  # feature count from docs/contracts.md
 
-W = numpy_helper.from_array(np.full((N, 1), 0.05, dtype=np.float32), name="W")
-B = numpy_helper.from_array(np.zeros((1,), dtype=np.float32), name="B")
+W = numpy_helper.from_array(np.zeros((N, 1), dtype=np.float32), name="W")
+B = numpy_helper.from_array(np.full((1,), -4.0, dtype=np.float32), name="B")
 
 nodes = [
     helper.make_node("MatMul", ["features", "W"], ["z"]),
