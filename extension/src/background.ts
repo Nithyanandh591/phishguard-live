@@ -2,10 +2,11 @@ import { getHttpUrlHost, isProceedAnywayMessage, type ProceedAnywayResponse } fr
 import { setTemporaryBypass } from './lib/storage'
 import { infer } from './lib/inferenceClient'
 import { isExtensionSender } from './lib/sender'
-import { runPipeline, setPipelineBloom } from './lib/pipeline'
+import { setPipelineBloom } from './lib/pipeline'
 import { loadBlocklist } from './lib/bloom'
 import { getAllTimingStats } from './lib/timing'
-import { setLatestUrlVerdict } from './lib/storage'
+import { removeLatestUrlVerdict } from './lib/storage'
+import { handleNavigation } from './lib/navigationHandler'
 
 console.log('PhishGuard Live service worker started')
 
@@ -43,17 +44,9 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
 })
 
 chrome.webNavigation.onBeforeNavigate.addListener((details) => {
-  if (details.frameId !== 0) return
-  void runPipeline(details.url).then(async ({ signal }) => {
-    if (!signal) return
-    await setLatestUrlVerdict(details.tabId, signal)
-    if (signal.verdict === 'allow') return
-    const params = new URLSearchParams({
-      url: details.url,
-      verdict: signal.verdict,
-      score: String(signal.score),
-      reasons: signal.reasons.join(','),
-    })
-    await chrome.tabs.update(details.tabId, { url: chrome.runtime.getURL(`warning.html?${params.toString()}`) })
-  }).catch((error: unknown) => console.warn('PhishGuard navigation check failed open.', error))
+  void handleNavigation(details)
+})
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void removeLatestUrlVerdict(tabId)
 })

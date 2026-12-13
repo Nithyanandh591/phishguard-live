@@ -34,6 +34,8 @@ export interface SignalMessage {
   timestamp: number
 }
 
+export type StoredUrlVerdict = Omit<SignalMessage, 'type'> & { type: 'URL_VERDICT'; navStartedAt: number }
+
 export interface ProceedAnywayMessage {
   type: 'PROCEED_ANYWAY'
   host: string

@@ -1,6 +1,6 @@
 import config from '@shared/config.json'
 import { canonicalizeUrl } from './canonicalize'
-import type { SignalMessage } from './messages'
+import type { StoredUrlVerdict } from './messages'
 
 export type Sensitivity = keyof typeof config.sensitivity
 export type Verdict = 'allow' | 'warn' | 'block'
@@ -273,24 +273,78 @@ export async function clearHistory(): Promise<boolean> {
   return writeValue(getArea('local'), KEYS.history, [])
 }
 
-export async function setLatestUrlVerdict(tabId: number, signal: SignalMessage): Promise<boolean> {
-  if (!Number.isInteger(tabId) || tabId < 0) return false
-  return writeValue(getArea('session'), `urlVerdict:${tabId}`, signal)
+const verdictWriteQueues = new Map<number, Promise<void>>()
+
+function queueVerdictWrite(tabId: number, write: () => Promise<boolean>): Promise<boolean> {
+  const previous = verdictWriteQueues.get(tabId) ?? Promise.resolve()
+  let result = false
+  const next = previous.catch(() => undefined).then(async () => { result = await write() })
+  verdictWriteQueues.set(tabId, next)
+  return next.then(() => {
+    if (verdictWriteQueues.get(tabId) === next) verdictWriteQueues.delete(tabId)
+    return result
+  })
 }
 
-export async function getLatestUrlVerdict(tabId: number): Promise<SignalMessage | null> {
+async function getStoredVerdict(area: StorageArea, key: string): Promise<StoredUrlVerdict | null> {
+  const result = await area.get<Record<string, unknown>>(key)
+  const value = result[key]
+  if (typeof value !== 'object' || value === null) return null
+  const signal = value as Partial<StoredUrlVerdict>
+  if (signal.type !== 'URL_VERDICT' || signal.version !== 1 ||
+      (signal.verdict !== 'allow' && signal.verdict !== 'warn' && signal.verdict !== 'block') ||
+      typeof signal.score !== 'number' || !Number.isFinite(signal.score) ||
+      !Array.isArray(signal.reasons) || typeof signal.timestamp !== 'number' ||
+      typeof signal.navStartedAt !== 'number' || !Number.isFinite(signal.navStartedAt)) return null
+  return signal as StoredUrlVerdict
+}
+
+export async function setLatestUrlVerdict(tabId: number, signal: StoredUrlVerdict): Promise<boolean> {
+  if (!Number.isInteger(tabId) || tabId < 0 || !Number.isFinite(signal.navStartedAt)) return false
+  return queueVerdictWrite(tabId, async () => {
+    const area = getArea('session')
+    if (!area) return false
+    const key = `urlVerdict:${tabId}`
+    const current = await getStoredVerdict(area, key)
+    if (current && current.navStartedAt > signal.navStartedAt) return false
+    return writeValue(area, key, signal)
+  })
+}
+
+export async function clearLatestUrlVerdict(tabId: number, navStartedAt: number): Promise<boolean> {
+  if (!Number.isInteger(tabId) || tabId < 0 || !Number.isFinite(navStartedAt)) return false
+  return queueVerdictWrite(tabId, async () => {
+    const area = getArea('session')
+    if (!area) return false
+    const key = `urlVerdict:${tabId}`
+    const current = await getStoredVerdict(area, key)
+    if (current && current.navStartedAt > navStartedAt) return false
+    try {
+      await area.remove(key)
+      return true
+    } catch {
+      return false
+    }
+  })
+}
+
+export async function removeLatestUrlVerdict(tabId: number): Promise<boolean> {
+  if (!Number.isInteger(tabId) || tabId < 0) return false
+  return queueVerdictWrite(tabId, async () => {
+    const area = getArea('session')
+    if (!area) return false
+    try {
+      await area.remove(`urlVerdict:${tabId}`)
+      return true
+    } catch {
+      return false
+    }
+  })
+}
+
+export async function getLatestUrlVerdict(tabId: number): Promise<StoredUrlVerdict | null> {
   if (!Number.isInteger(tabId) || tabId < 0) return null
   const area = getArea('session')
-  try {
-    if (!area) return null
-    const result = await area.get<Record<string, unknown>>(`urlVerdict:${tabId}`)
-    const signal = result[`urlVerdict:${tabId}`]
-    if (typeof signal !== 'object' || signal === null) return null
-    const value = signal as Partial<SignalMessage>
-    if (value.type !== 'URL_VERDICT' || value.version !== 1 ||
-        (value.verdict !== 'allow' && value.verdict !== 'warn' && value.verdict !== 'block') ||
-        typeof value.score !== 'number' || !Number.isFinite(value.score) ||
-        !Array.isArray(value.reasons) || typeof value.timestamp !== 'number') return null
-    return value as SignalMessage
-  } catch { return null }
+  if (!area) throw new Error('Session storage is unavailable')
+  return getStoredVerdict(area, `urlVerdict:${tabId}`)
 }

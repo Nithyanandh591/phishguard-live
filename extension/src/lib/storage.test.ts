@@ -5,15 +5,18 @@ import {
   addTrustedHost,
   appendHistory,
   clearHistory,
+  clearLatestUrlVerdict,
   clearTemporaryBypass,
   getBlockedHosts,
   getHistory,
+  getLatestUrlVerdict,
   getSettings,
   getTemporaryBypass,
   getTrustedHosts,
   removeBlockedHost,
   removeTrustedHost,
   setBlockedHosts,
+  setLatestUrlVerdict,
   setSettings,
   setTemporaryBypass,
   setTrustedHosts,
@@ -45,6 +48,7 @@ function createMemoryArea(): MemoryArea {
       if (state.failSet) throw new Error('storage write failed')
       Object.assign(state.values, structuredClone(items))
     }),
+    remove: vi.fn(async (key: string) => { delete state.values[key] }),
   }
   state.api = api as unknown as typeof chrome.storage.local
   return state
@@ -68,6 +72,28 @@ beforeEach(() => {
 })
 
 describe('chrome.storage wrappers', () => {
+  it('keeps the newest per-tab verdict and clears only for a newer navigation', async () => {
+    const newer = {
+      type: 'URL_VERDICT' as const,
+      version: 1 as const,
+      score: 0.2,
+      verdict: 'allow' as const,
+      reasons: [],
+      url: 'https://example.com/new',
+      timestamp: 2,
+      navStartedAt: 200,
+    }
+    const older = { ...newer, url: 'https://example.com/old', timestamp: 1, navStartedAt: 100 }
+
+    expect(await setLatestUrlVerdict(7, newer)).toBe(true)
+    expect(await setLatestUrlVerdict(7, older)).toBe(false)
+    await expect(getLatestUrlVerdict(7)).resolves.toEqual(newer)
+    expect(await clearLatestUrlVerdict(7, 150)).toBe(false)
+    await expect(getLatestUrlVerdict(7)).resolves.toEqual(newer)
+    expect(await clearLatestUrlVerdict(7, 250)).toBe(true)
+    await expect(getLatestUrlVerdict(7)).resolves.toBeNull()
+  })
+
   it('normalizes, deduplicates, and separates trusted and blocked hosts', async () => {
     expect(await setTrustedHosts(['HTTPS://WWW.Example.COM/path', 'example.com', 'bad url'])).toBe(true)
     expect(await getTrustedHosts()).toEqual(['example.com'])

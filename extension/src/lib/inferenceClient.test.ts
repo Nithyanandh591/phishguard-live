@@ -27,7 +27,7 @@ describe('inference client', () => {
   it('creates one offscreen document for concurrent requests and forwards features', async () => {
     contexts.mockResolvedValue([])
     createDocument.mockResolvedValue(undefined)
-    sendMessage.mockImplementation((_message, callback) => callback({ ok: true, score: 0.731, latencyMs: 4.2 }))
+    sendMessage.mockImplementation((_message, callback) => callback({ ok: true, score: 0.018, latencyMs: 4.2 }))
     const client = await loadClient()
 
     const [one, two] = await Promise.all([
@@ -35,7 +35,7 @@ describe('inference client', () => {
       client.infer(new Float32Array(20).fill(1)),
     ])
 
-    expect(one).toEqual({ ok: true, score: 0.731, latencyMs: 4.2 })
+    expect(one).toEqual({ ok: true, score: 0.018, latencyMs: 4.2 })
     expect(two).toEqual(one)
     expect(createDocument).toHaveBeenCalledTimes(1)
     expect(sendMessage).toHaveBeenCalledWith(
