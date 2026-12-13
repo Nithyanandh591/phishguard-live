@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import config from '@shared/config.json'
-import { getLatestUrlVerdict } from './lib/storage'
+import { loadActivePageStatus, subscribeToTabVerdictChanges, type PageStatus } from './lib/pageStatus'
 import { getReasonMessage } from './lib/reasonMessages'
-import type { SignalMessage } from './lib/messages'
 
 interface TestInferenceResponse {
   ok: boolean
@@ -12,26 +11,33 @@ interface TestInferenceResponse {
 }
 
 function PageStatusPanel() {
-  const [signal, setSignal] = useState<SignalMessage | null>(null)
+  const [status, setStatus] = useState<PageStatus>({ kind: 'empty' })
   const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     let mounted = true
-    const load = async () => {
-      try {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-        const latest = typeof tab.id === 'number' ? await getLatestUrlVerdict(tab.id) : null
-        if (mounted) setSignal(latest)
-      } finally {
-        if (mounted) setLoaded(true)
-      }
+    let activeTabId: number | undefined
+    let generation = 0
+    const refresh = async () => {
+      const currentGeneration = ++generation
+      const next = await loadActivePageStatus()
+      activeTabId = 'tabId' in next ? next.tabId : undefined
+      if (!mounted || currentGeneration !== generation) return
+      setStatus(next)
+      setLoaded(true)
     }
-    void load()
-    return () => { mounted = false }
+    const unsubscribe = subscribeToTabVerdictChanges(() => activeTabId, () => { void refresh() })
+    void refresh()
+    return () => {
+      mounted = false
+      unsubscribe()
+    }
   }, [])
 
   if (!loaded) return <section aria-labelledby="status-heading"><h2 id="status-heading">Page status</h2><p>Loading…</p></section>
-  if (!signal) return <section aria-labelledby="status-heading"><h2 id="status-heading">Page status</h2><p>No data yet</p></section>
+  if (status.kind === 'unavailable') return <section aria-labelledby="status-heading"><h2 id="status-heading">Page status</h2><p>Status unavailable</p></section>
+  if (status.kind === 'empty') return <section aria-labelledby="status-heading"><h2 id="status-heading">Page status</h2><p>No data yet</p></section>
+  const { signal } = status
   return (
     <section aria-labelledby="status-heading">
       <h2 id="status-heading">Page status</h2>
