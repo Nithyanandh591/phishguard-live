@@ -6,6 +6,7 @@ import { startTimer } from './timing'
 import type { ReasonCode, SignalMessage, Verdict } from './messages'
 import type { InferenceResponse } from './inferenceClient'
 import type { BloomFilter } from './bloom'
+import { infer as inferClient } from './inferenceClient'
 
 export interface PipelineDependencies {
   canonicalize: (url: string) => CanonicalUrl
@@ -28,10 +29,7 @@ const skippedScheme = /^(?:chrome|chrome-extension|about|file|data|blob):/i
 export const defaultPipelineDependencies: PipelineDependencies = {
   canonicalize: canonicalizeUrl,
   features: extractFeatures,
-  infer: async (vector) => {
-    const { infer } = await import('./inferenceClient')
-    return infer(vector)
-  },
+  infer: (features) => inferClient(features),
   getTemporaryBypass,
   getTrustedHosts,
   getBlockedHosts,
