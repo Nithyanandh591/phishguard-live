@@ -1,5 +1,6 @@
 import config from '@shared/config.json'
 import { canonicalizeUrl } from './canonicalize'
+import type { SignalMessage } from './messages'
 
 export type Sensitivity = keyof typeof config.sensitivity
 export type Verdict = 'allow' | 'warn' | 'block'
@@ -270,4 +271,26 @@ export async function appendHistory(entry: HistoryEntry): Promise<boolean> {
 
 export async function clearHistory(): Promise<boolean> {
   return writeValue(getArea('local'), KEYS.history, [])
+}
+
+export async function setLatestUrlVerdict(tabId: number, signal: SignalMessage): Promise<boolean> {
+  if (!Number.isInteger(tabId) || tabId < 0) return false
+  return writeValue(getArea('session'), `urlVerdict:${tabId}`, signal)
+}
+
+export async function getLatestUrlVerdict(tabId: number): Promise<SignalMessage | null> {
+  if (!Number.isInteger(tabId) || tabId < 0) return null
+  const area = getArea('session')
+  try {
+    if (!area) return null
+    const result = await area.get<Record<string, unknown>>(`urlVerdict:${tabId}`)
+    const signal = result[`urlVerdict:${tabId}`]
+    if (typeof signal !== 'object' || signal === null) return null
+    const value = signal as Partial<SignalMessage>
+    if (value.type !== 'URL_VERDICT' || value.version !== 1 ||
+        (value.verdict !== 'allow' && value.verdict !== 'warn' && value.verdict !== 'block') ||
+        typeof value.score !== 'number' || !Number.isFinite(value.score) ||
+        !Array.isArray(value.reasons) || typeof value.timestamp !== 'number') return null
+    return value as SignalMessage
+  } catch { return null }
 }
