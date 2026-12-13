@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import * as ort from 'onnxruntime-web/wasm'
 
-ort.env.wasm.numThreads = 1
-ort.env.wasm.wasmPaths = chrome.runtime.getURL('ort/')
-
-const N_FEATURES = 20
+interface TestInferenceResponse {
+  ok: boolean
+  score?: number
+  latencyMs?: number
+  error?: string
+}
 
 export default function App() {
   const [score, setScore] = useState<number | null>(null)
@@ -14,18 +15,14 @@ export default function App() {
   useEffect(() => {
     ;(async () => {
       try {
-        const session = await ort.InferenceSession.create(
-          chrome.runtime.getURL('models/dummy_url_model.onnx'),
-        )
-        const input = new ort.Tensor(
-          'float32',
-          new Float32Array(N_FEATURES).fill(1),
-          [1, N_FEATURES],
-        )
-        const t0 = performance.now()
-        const out = await session.run({ features: input })
-        setMs(performance.now() - t0)
-        setScore(out.score.data[0] as number)
+        const result = await chrome.runtime.sendMessage<
+          { type: 'TEST_INFER' }, TestInferenceResponse
+        >({ type: 'TEST_INFER' })
+        if (!result?.ok || typeof result.score !== 'number' || typeof result.latencyMs !== 'number') {
+          throw new Error(result?.error ?? 'Inference failed')
+        }
+        setMs(result.latencyMs)
+        setScore(result.score)
       } catch (e) {
         setError(String(e))
       }
