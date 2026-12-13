@@ -1,4 +1,5 @@
 import * as ort from 'onnxruntime-web/wasm'
+import { isExtensionSender } from '../lib/sender'
 
 const MODEL_PATH = 'models/dummy_url_model.onnx'
 const FEATURE_COUNT = 20
@@ -50,7 +51,7 @@ async function infer(features: number[]): Promise<InferResponse> {
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (!isInferMessage(message)) return false
-  if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('offscreen.html')) {
+  if (!isExtensionSender(sender)) {
     sendResponse({ ok: false, error: 'unauthorized inference request' } satisfies InferResponse)
     return false
   }
