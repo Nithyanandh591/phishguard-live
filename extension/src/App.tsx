@@ -46,6 +46,14 @@ function PageStatusPanel() {
       {signal.reasons.length > 0
         ? <ul>{signal.reasons.map((reason) => <li key={reason}>{getReasonMessage(reason)}</li>)}</ul>
         : <p>No risk reasons were reported.</p>}
+      <h3>Page verdict</h3>
+      {status.pageSignal
+        ? <><p className={`verdict verdict-${status.pageSignal.verdict}`}>{status.pageSignal.verdict}</p>
+          <p>Risk score: {status.pageSignal.score.toFixed(3)}</p>
+          {status.pageSignal.reasons.length > 0
+            ? <ul>{status.pageSignal.reasons.map((reason) => <li key={reason}>{getReasonMessage(reason)}</li>)}</ul>
+            : <p>No risk reasons were reported.</p>}</>
+        : <p>No page verdict yet.</p>}
     </section>
   )
 }

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { handleNavigation } from './navigationHandler'
 import { runPipeline } from './pipeline'
-import { clearLatestUrlVerdict, setLatestUrlVerdict } from './storage'
+import { clearLatestUrlVerdict, removeLatestPageVerdict, setLatestUrlVerdict } from './storage'
 
 vi.mock('./pipeline', () => ({ runPipeline: vi.fn() }))
 vi.mock('./storage', () => ({
   clearLatestUrlVerdict: vi.fn(),
   setLatestUrlVerdict: vi.fn(),
+  removeLatestPageVerdict: vi.fn(),
 }))
 
 beforeEach(() => {
@@ -24,6 +25,7 @@ describe('navigation verdict handling', () => {
     await handleNavigation({ tabId: 3, frameId: 0, url: 'chrome://settings', timeStamp: 42 })
 
     expect(clearLatestUrlVerdict).toHaveBeenCalledWith(3, 42)
+    expect(removeLatestPageVerdict).toHaveBeenCalledWith(3)
     expect(setLatestUrlVerdict).not.toHaveBeenCalled()
   })
 

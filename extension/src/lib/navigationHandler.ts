@@ -1,5 +1,9 @@
 import { runPipeline } from './pipeline'
-import { clearLatestUrlVerdict, setLatestUrlVerdict } from './storage'
+import {
+  clearLatestUrlVerdict,
+  removeLatestPageVerdict,
+  setLatestUrlVerdict,
+} from './storage'
 import type { StoredUrlVerdict } from './messages'
 
 export interface NavigationDetails {
@@ -28,6 +32,7 @@ export async function handleNavigation(details: NavigationDetails): Promise<void
     const result = await runPipeline(details.url)
     if (result.skipped) {
       await clearLatestUrlVerdict(details.tabId, details.timeStamp)
+      await removeLatestPageVerdict(details.tabId)
       return
     }
     if (!result.signal || result.signal.type !== 'URL_VERDICT') return
