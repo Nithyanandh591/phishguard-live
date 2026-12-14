@@ -7,3 +7,8 @@ export function isExtensionSender(sender: chrome.runtime.MessageSender): boolean
   const origin = base.replace(/\/$/, '') // "chrome-extension://<id>"
   return sender.origin === origin || sender.url?.startsWith(base) === true
 }
+
+export function isContentScriptSender(sender: chrome.runtime.MessageSender): boolean {
+  return sender.id === chrome.runtime.id && typeof sender.tab?.id === 'number' &&
+    typeof sender.url === 'string' && !sender.url.startsWith(chrome.runtime.getURL(''))
+}

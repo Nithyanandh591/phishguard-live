@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadActivePageStatus, subscribeToTabVerdictChanges } from './pageStatus'
-import type { StoredUrlVerdict } from './messages'
+import type { StoredPageVerdict, StoredUrlVerdict } from './messages'
 
 const signal: StoredUrlVerdict = {
   type: 'URL_VERDICT',
@@ -11,6 +11,10 @@ const signal: StoredUrlVerdict = {
   url: 'https://example.com/path',
   timestamp: 10,
   navStartedAt: 8,
+}
+const pageSignal: StoredPageVerdict = {
+  type: 'PAGE_VERDICT', version: 1, verdict: 'block', score: 0.91,
+  reasons: ['HIDDEN_IFRAME'], url: 'https://example.com/path', timestamp: 11,
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -29,8 +33,25 @@ describe('active page verdict status', () => {
     const status = await loadActivePageStatus(
       async () => [{ id: 5, url: warningUrl }],
       async () => signal,
+      async () => null,
     )
-    expect(status).toEqual({ kind: 'ready', tabId: 5, signal })
+    expect(status).toEqual({ kind: 'ready', tabId: 5, signal, pageSignal: null })
+  })
+
+  it('shows a page verdict only when its URL matches the active tab', async () => {
+    const matching = await loadActivePageStatus(
+      async () => [{ id: 8, url: 'https://example.com/path' }],
+      async () => signal,
+      async () => pageSignal,
+    )
+    expect(matching).toEqual({ kind: 'ready', tabId: 8, signal, pageSignal })
+
+    const stale = await loadActivePageStatus(
+      async () => [{ id: 8, url: 'https://example.com/path' }],
+      async () => signal,
+      async () => ({ ...pageSignal, url: 'https://other.example/path' }),
+    )
+    expect(stale).toEqual({ kind: 'ready', tabId: 8, signal, pageSignal: null })
   })
 
   it('reports a rejected active-tab query as unavailable', async () => {
@@ -59,9 +80,10 @@ describe('active page verdict status', () => {
     const unsubscribe = subscribeToTabVerdictChanges(() => 12, refresh)
 
     changedListener?.({ 'urlVerdict:12': { newValue: signal } }, 'session')
+    changedListener?.({ 'pageVerdict:12': { newValue: pageSignal } }, 'session')
     changedListener?.({ 'urlVerdict:13': { newValue: signal } }, 'session')
     changedListener?.({ 'urlVerdict:12': { newValue: signal } }, 'local')
-    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(refresh).toHaveBeenCalledTimes(2)
 
     unsubscribe()
     expect(removeListener).toHaveBeenCalledWith(changedListener)

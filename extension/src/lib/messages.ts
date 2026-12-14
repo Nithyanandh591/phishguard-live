@@ -35,6 +35,7 @@ export interface SignalMessage {
 }
 
 export type StoredUrlVerdict = Omit<SignalMessage, 'type'> & { type: 'URL_VERDICT'; navStartedAt: number }
+export type StoredPageVerdict = Omit<SignalMessage, 'type'> & { type: 'PAGE_VERDICT' }
 
 export interface ProceedAnywayMessage {
   type: 'PROCEED_ANYWAY'

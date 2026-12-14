@@ -1,11 +1,10 @@
 import { getHttpUrlHost, isProceedAnywayMessage, type ProceedAnywayResponse } from './lib/messages'
-import { setTemporaryBypass } from './lib/storage'
+import { removeLatestPageVerdict, removeLatestUrlVerdict, setLatestPageVerdict, setTemporaryBypass } from './lib/storage'
 import { infer } from './lib/inferenceClient'
-import { isExtensionSender } from './lib/sender'
+import { isContentScriptSender, isExtensionSender } from './lib/sender'
 import { setPipelineBloom } from './lib/pipeline'
 import { loadBlocklist } from './lib/bloom'
 import { getAllTimingStats } from './lib/timing'
-import { removeLatestUrlVerdict } from './lib/storage'
 import { handleNavigation } from './lib/navigationHandler'
 
 console.log('PhishGuard Live service worker started')
@@ -24,6 +23,20 @@ async function handleProceedAnyway(message: unknown): Promise<ProceedAnywayRespo
 }
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'PAGE_VERDICT') {
+    if (!isContentScriptSender(sender)) {
+      sendResponse({ ok: false, error: 'unauthorized message' })
+      return false
+    }
+    const tabId = sender.tab?.id
+    const signal = message as import('./lib/messages').StoredPageVerdict
+    if (typeof tabId !== 'number') {
+      sendResponse({ ok: false })
+      return false
+    }
+    void setLatestPageVerdict(tabId, signal).then((ok) => sendResponse({ ok }))
+    return true
+  }
   if (!isExtensionSender(sender)) {
     sendResponse({ ok: false, error: 'unauthorized message' })
     return false
@@ -49,4 +62,5 @@ chrome.webNavigation.onBeforeNavigate.addListener((details) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   void removeLatestUrlVerdict(tabId)
+  void removeLatestPageVerdict(tabId)
 })

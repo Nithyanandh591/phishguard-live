@@ -1,6 +1,6 @@
 import config from '@shared/config.json'
 import { canonicalizeUrl } from './canonicalize'
-import type { StoredUrlVerdict } from './messages'
+import type { StoredPageVerdict, StoredUrlVerdict } from './messages'
 
 export type Sensitivity = keyof typeof config.sensitivity
 export type Verdict = 'allow' | 'warn' | 'block'
@@ -347,4 +347,38 @@ export async function getLatestUrlVerdict(tabId: number): Promise<StoredUrlVerdi
   const area = getArea('session')
   if (!area) throw new Error('Session storage is unavailable')
   return getStoredVerdict(area, `urlVerdict:${tabId}`)
+}
+
+export async function setLatestPageVerdict(tabId: number, signal: StoredPageVerdict): Promise<boolean> {
+  if (!Number.isInteger(tabId) || tabId < 0 || signal.type !== 'PAGE_VERDICT' ||
+      signal.version !== 1 || !isVerdict(signal.verdict) || !Number.isFinite(signal.score) ||
+      !Array.isArray(signal.reasons) || !Number.isFinite(signal.timestamp) || typeof signal.url !== 'string') return false
+  return writeValue(getArea('session'), `pageVerdict:${tabId}`, signal)
+}
+
+export async function getLatestPageVerdict(tabId: number): Promise<StoredPageVerdict | null> {
+  if (!Number.isInteger(tabId) || tabId < 0) return null
+  const area = getArea('session')
+  if (!area) throw new Error('Session storage is unavailable')
+  const key = `pageVerdict:${tabId}`
+  const result = await area.get<Record<string, unknown>>(key)
+  const value = result[key]
+  if (typeof value !== 'object' || value === null) return null
+  const signal = value as Partial<StoredPageVerdict>
+  return signal.type === 'PAGE_VERDICT' && signal.version === 1 && isVerdict(signal.verdict) &&
+    typeof signal.score === 'number' && Number.isFinite(signal.score) && Array.isArray(signal.reasons) &&
+    typeof signal.timestamp === 'number' && Number.isFinite(signal.timestamp) && typeof signal.url === 'string'
+    ? signal as StoredPageVerdict : null
+}
+
+export async function removeLatestPageVerdict(tabId: number): Promise<boolean> {
+  if (!Number.isInteger(tabId) || tabId < 0) return false
+  const area = getArea('session')
+  if (!area) return false
+  try {
+    await area.remove(`pageVerdict:${tabId}`)
+    return true
+  } catch {
+    return false
+  }
 }
