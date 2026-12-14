@@ -351,9 +351,15 @@ export async function getLatestUrlVerdict(tabId: number): Promise<StoredUrlVerdi
 
 export async function setLatestPageVerdict(tabId: number, signal: StoredPageVerdict): Promise<boolean> {
   if (!Number.isInteger(tabId) || tabId < 0 || signal.type !== 'PAGE_VERDICT' ||
-      signal.version !== 1 || !isVerdict(signal.verdict) || !Number.isFinite(signal.score) ||
-      !Array.isArray(signal.reasons) || !Number.isFinite(signal.timestamp) || typeof signal.url !== 'string') return false
-  return writeValue(getArea('session'), `pageVerdict:${tabId}`, signal)
+      signal.version !== 1 || !Number.isFinite(signal.score) || signal.score < 0 || signal.score > 1 ||
+      !isVerdict(signal.verdict) || !Array.isArray(signal.reasons) ||
+      !Number.isFinite(signal.timestamp) || typeof signal.url !== 'string') return false
+
+  return queueVerdictWrite(tabId, async () => {
+    const existing = await getLatestPageVerdict(tabId).catch(() => null)
+    if (existing && existing.url === signal.url && existing.timestamp > signal.timestamp) return false
+    return writeValue(getArea('session'), `pageVerdict:${tabId}`, signal)
+  })
 }
 
 export async function getLatestPageVerdict(tabId: number): Promise<StoredPageVerdict | null> {
@@ -373,12 +379,16 @@ export async function getLatestPageVerdict(tabId: number): Promise<StoredPageVer
 
 export async function removeLatestPageVerdict(tabId: number): Promise<boolean> {
   if (!Number.isInteger(tabId) || tabId < 0) return false
-  const area = getArea('session')
-  if (!area) return false
-  try {
-    await area.remove(`pageVerdict:${tabId}`)
-    return true
-  } catch {
-    return false
-  }
+
+  return queueVerdictWrite(tabId, async () => {
+    const area = getArea('session')
+    if (!area) return false
+
+    try {
+      await area.remove(`pageVerdict:${tabId}`)
+      return true
+    } catch {
+      return false
+    }
+  })
 }

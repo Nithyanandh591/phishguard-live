@@ -13,15 +13,18 @@ import {
   getSettings,
   getTemporaryBypass,
   getTrustedHosts,
+  getLatestPageVerdict,
   removeBlockedHost,
   removeTrustedHost,
   setBlockedHosts,
   setLatestUrlVerdict,
+  setLatestPageVerdict,
   setSettings,
   setTemporaryBypass,
   setTrustedHosts,
   type HistoryEntry,
 } from './storage'
+import type { StoredPageVerdict } from './messages'
 
 interface MemoryArea {
   api: typeof chrome.storage.local
@@ -92,6 +95,56 @@ describe('chrome.storage wrappers', () => {
     await expect(getLatestUrlVerdict(7)).resolves.toEqual(newer)
     expect(await clearLatestUrlVerdict(7, 250)).toBe(true)
     await expect(getLatestUrlVerdict(7)).resolves.toBeNull()
+  })
+
+
+  it('rejects an older page verdict for the same URL', async () => {
+    const newer: StoredPageVerdict = {
+      type: 'PAGE_VERDICT' as const,
+      version: 1 as const,
+      score: 0.9,
+      verdict: 'block' as const,
+      reasons: ['HIDDEN_IFRAME'],
+      url: 'https://example.com/login',
+      timestamp: 200,
+    }
+
+    const older: StoredPageVerdict = {
+      ...newer,
+      score: 0.3,
+      verdict: 'allow' as const,
+      timestamp: 100,
+    }
+
+    expect(await setLatestPageVerdict(7, newer)).toBe(true)
+    expect(await setLatestPageVerdict(7, older)).toBe(false)
+
+    await expect(getLatestPageVerdict(7)).resolves.toEqual(newer)
+  })
+
+  it('replaces a page verdict with a newer timestamp for the same URL', async () => {
+    const older: StoredPageVerdict = {
+      type: 'PAGE_VERDICT' as const,
+      version: 1 as const,
+      score: 0.3,
+      verdict: 'allow' as const,
+      reasons: [],
+      url: 'https://example.com/login',
+      timestamp: 100,
+    }
+
+    const newer: StoredPageVerdict = {
+      ...older,
+      score: 0.9,
+      verdict: 'block' as const,
+      reasons: ['HIDDEN_IFRAME'],
+      timestamp: 200,
+    }
+
+    expect(await setLatestPageVerdict(7, older)).toBe(true)
+    expect(await setLatestPageVerdict(7, newer)).toBe(true)
+
+    await expect(getLatestPageVerdict(7)).resolves.toEqual(newer)
   })
 
   it('normalizes, deduplicates, and separates trusted and blocked hosts', async () => {

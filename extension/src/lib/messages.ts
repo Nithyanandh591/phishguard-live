@@ -37,6 +37,38 @@ export interface SignalMessage {
 export type StoredUrlVerdict = Omit<SignalMessage, 'type'> & { type: 'URL_VERDICT'; navStartedAt: number }
 export type StoredPageVerdict = Omit<SignalMessage, 'type'> & { type: 'PAGE_VERDICT' }
 
+export const PAGE_REASON_CODES = [
+  'PASSWORD_FIELD_CROSS_ORIGIN',
+  'HIDDEN_IFRAME',
+  'INSECURE_LOGIN',
+  'BRAND_DOMAIN_MISMATCH',
+] as const
+export type PageReasonCode = (typeof PAGE_REASON_CODES)[number]
+
+export interface ParsedPageVerdict {
+  score: number
+  reasons: PageReasonCode[]
+}
+
+// Content scripts run beside untrusted page code, so treat the message as hostile.
+export function parsePageVerdict(message: unknown): ParsedPageVerdict | null {
+  if (typeof message !== 'object' || message === null) return null
+  const m = message as Record<string, unknown>
+  if (m.type !== 'PAGE_VERDICT' || m.version !== 1) return null
+
+  const { score, reasons } = m
+  if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1) return null
+  if (!Array.isArray(reasons) || reasons.length > PAGE_REASON_CODES.length) return null
+
+  const allowed = new Set<string>(PAGE_REASON_CODES)
+  const clean: PageReasonCode[] = []
+  for (const r of reasons) {
+    if (typeof r !== 'string' || !allowed.has(r)) return null
+    if (!clean.includes(r as PageReasonCode)) clean.push(r as PageReasonCode)
+  }
+  return { score, reasons: clean }
+}
+
 export interface ProceedAnywayMessage {
   type: 'PROCEED_ANYWAY'
   host: string
