@@ -1,5 +1,6 @@
 import brands from '@shared/lists/brands.json'
 import { PAGE_REASON_CODES, type PageReasonCode } from '../lib/messages'
+import { getDomain } from 'tldts'
 
 export interface PageChecksResult {
   score: number
@@ -37,6 +38,35 @@ function mentionedBrands(doc: Document): string[] {
   )
 }
 
+function sameSite(a: URL, b: URL): boolean {
+  const da = getDomain(a.hostname)
+  const db = getDomain(b.hostname)
+
+  if (da && db) return da === db
+
+  return a.origin === b.origin
+}
+
+function isCrossSiteWebFrame(
+  frame: HTMLIFrameElement,
+  pageUrl: URL,
+): boolean {
+  const src = frame.getAttribute('src')
+
+  if (!src || frame.hasAttribute('srcdoc')) return false
+
+  try {
+    const target = new URL(src, pageUrl.href)
+
+    return (
+      (target.protocol === 'http:' || target.protocol === 'https:') &&
+      !sameSite(target, pageUrl)
+    )
+  } catch {
+    return false
+  }
+}
+
 export function checkPage(doc: Document, location: Location): PageChecksResult {
   const reasons: PageReasonCode[] = []
 
@@ -53,18 +83,20 @@ export function checkPage(doc: Document, location: Location): PageChecksResult {
   const isLocalhost =
     pageUrl.hostname === 'localhost' ||
     pageUrl.hostname === '127.0.0.1' ||
-    pageUrl.hostname === '::1'
+    pageUrl.hostname === '[::1]'
 
+  let crossSiteForm = false
   for (const password of passwords) {
-    const {form} = password
+    const form = password.form
     if (!form) continue
-
     try {
-      if (new URL(form.action || pageUrl.href, pageUrl.href).origin !== pageUrl.origin) {
+      const target = new URL(form.getAttribute('action') ?? '', pageUrl.href)
+      if ((target.protocol === 'http:' || target.protocol === 'https:') && target.origin !== pageUrl.origin) {
         addReason('PASSWORD_FIELD_CROSS_ORIGIN')
+        if (!sameSite(target, pageUrl)) crossSiteForm = true
       }
     } catch {
-      // Invalid actions do not get treated as a trustworthy cross-origin match.
+      // An unparseable action is not treated as cross-origin.
     }
   }
 
@@ -72,9 +104,13 @@ export function checkPage(doc: Document, location: Location): PageChecksResult {
     addReason('INSECURE_LOGIN')
   }
 
-  if ([...doc.querySelectorAll<HTMLIFrameElement>('iframe')].some((frame) => isHidden(frame, doc))) {
+  const hiddenFrames = [...doc.querySelectorAll<HTMLIFrameElement>('iframe')].filter((f) => isHidden(f, doc))
+
+  if (hiddenFrames.length > 0) {
     addReason('HIDDEN_IFRAME')
   }
+
+  const crossSiteHiddenFrame = hiddenFrames.some((f) => isCrossSiteWebFrame(f, pageUrl))
 
   const hostname = pageUrl.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '')
 
@@ -90,14 +126,25 @@ export function checkPage(doc: Document, location: Location): PageChecksResult {
 
   if (mismatchedBrand) addReason('BRAND_DOMAIN_MISMATCH')
 
-  const weight = (reason: PageReasonCode): number =>
-    reason === 'BRAND_DOMAIN_MISMATCH' && !hasPasswordField
-      ? 0.15
-      : RISK[reason]
+  const weight = (reason: PageReasonCode): number => {
+    switch (reason) {
+      case 'PASSWORD_FIELD_CROSS_ORIGIN':
+        return crossSiteForm ? RISK.PASSWORD_FIELD_CROSS_ORIGIN : 0.2
 
-  let score = reasons.reduce((sum, reason) => sum + weight(reason), 0)
+      case 'HIDDEN_IFRAME':
+        return crossSiteHiddenFrame ? RISK.HIDDEN_IFRAME : 0.05
 
-  if (reasons.includes('HIDDEN_IFRAME') && hasPasswordField) {
+      case 'BRAND_DOMAIN_MISMATCH':
+        return hasPasswordField ? RISK.BRAND_DOMAIN_MISMATCH : 0.15
+
+      default:
+        return RISK[reason]
+    }
+  }
+
+  let score = reasons.reduce((sum, r) => sum + weight(r), 0)
+
+  if (crossSiteHiddenFrame && hasPasswordField) {
     score += 0.35
   }
 

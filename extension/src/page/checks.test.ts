@@ -2,13 +2,25 @@ import { describe, expect, it } from 'vitest'
 import { checkPage } from './checks'
 import type { PageReasonCode } from '../lib/messages'
 
+function mockForm(action: string, propertyAction?: unknown) {
+  return {
+    action: propertyAction ?? action,
+    getAttribute: (name: string) => (name === 'action' ? action : null),
+  }
+}
+
 interface MockElement {
   tagName: string
   textContent?: string
   alt?: string
   id?: string
   className?: string
-  form?: { action: string }
+  form?: {
+    action?: unknown
+    getAttribute: (name: string) => string | null
+  }
+  src?: string
+  srcdoc?: boolean
   style?: { display?: string; visibility?: string }
   rect?: { width: number; height: number; top: number; left: number; right: number; bottom: number }
 }
@@ -34,6 +46,8 @@ function page(
       if (selector.startsWith('input[')) return (options.passwords ?? [])
       if (selector === 'iframe') return (options.frames ?? []).map((frame) => ({
         ...frame,
+        getAttribute: (name: string) => (name === 'src' ? frame.src ?? null : null),
+        hasAttribute: (name: string) => name === 'srcdoc' && frame.srcdoc === true,
         getBoundingClientRect: () => frame.rect,
       }))
       return elements
@@ -51,11 +65,50 @@ const visibleFrame: MockElement = {
 describe('page checks', () => {
   it('flags password forms with a different action origin and accepts same-origin forms', () => {
     expect(page('https://login.example.test/', {
-      passwords: [{ tagName: 'INPUT', form: { action: 'https://collector.example.test/submit' } }],
+      passwords: [{ tagName: 'INPUT', form: mockForm('https://collector.other.test/submit') }],
     })).toContain('PASSWORD_FIELD_CROSS_ORIGIN')
+
     expect(page('https://login.example.test/', {
-      passwords: [{ tagName: 'INPUT', form: { action: 'https://login.example.test/submit' } }],
+      passwords: [{ tagName: 'INPUT', form: mockForm('https://login.example.test/submit') }],
     })).not.toContain('PASSWORD_FIELD_CROSS_ORIGIN')
+  })
+
+  it('flags sibling-subdomain form actions but gives them a lower score', () => {
+    const result = checkPage({
+      title: '',
+      documentElement: { clientHeight: 800, clientWidth: 1200 },
+      defaultView: { getComputedStyle: () => ({ display: 'block', visibility: 'visible' }) },
+      querySelectorAll: (selector: string) =>
+        selector === 'input[type="password"]'
+          ? [{ tagName: 'INPUT', form: mockForm('https://login.example.com/submit') }]
+          : [],
+    } as unknown as Document, new URL('https://www.example.com/') as unknown as Location)
+
+    expect(result.reasons).toContain('PASSWORD_FIELD_CROSS_ORIGIN')
+    expect(result.score).toBeLessThan(0.5)
+  })
+
+  it('uses the form action attribute even when an input is named action', () => {
+    const result = checkPage({
+      title: '',
+      documentElement: { clientHeight: 800, clientWidth: 1200 },
+      defaultView: {
+        getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+      },
+      querySelectorAll: (selector: string) =>
+        selector === 'input[type="password"]'
+          ? [{
+              tagName: 'INPUT',
+              form: mockForm(
+                'https://collector.other.test/submit',
+                { name: 'action' },
+              ),
+            }]
+          : [],
+    } as unknown as Document, new URL('https://login.example.test/') as unknown as Location)
+
+    expect(result.reasons).toContain('PASSWORD_FIELD_CROSS_ORIGIN')
+    expect(result.score).toBeGreaterThanOrEqual(0.65)
   })
 
   it('flags hidden, zero-size and offscreen iframes but accepts visible frames', () => {
@@ -70,8 +123,119 @@ describe('page checks', () => {
     expect(page('https://example.test/', { frames: [visibleFrame] })).not.toContain('HIDDEN_IFRAME')
   })
 
+  it('gives hidden frames without a cross-site URL only a minimal score', () => {
+    const checkHiddenFrame = (frame: MockElement & { src?: string; srcdoc?: boolean }) =>
+      checkPage({
+        title: '',
+        documentElement: { clientHeight: 800, clientWidth: 1200 },
+        defaultView: {
+          getComputedStyle: () => ({ display: 'none', visibility: 'visible' }),
+        },
+        querySelectorAll: (selector: string) =>
+          selector === 'iframe'
+            ? [{
+                ...frame,
+                getAttribute: (name: string) => (name === 'src' ? frame.src ?? null : null),
+                hasAttribute: (name: string) => name === 'srcdoc' && frame.srcdoc === true,
+                getBoundingClientRect: () => frame.rect,
+              }]
+            : [],
+      } as unknown as Document, new URL('https://example.com/') as unknown as Location)
+
+    const frames: (MockElement & { src?: string; srcdoc?: boolean })[] = [
+      { tagName: 'IFRAME', style: { display: 'none' } },
+      { tagName: 'IFRAME', src: 'about:blank', style: { display: 'none' } },
+      { tagName: 'IFRAME', srcdoc: true, style: { display: 'none' } },
+    ]
+
+    for (const frame of frames) {
+      const result = checkHiddenFrame(frame)
+      expect(result.reasons).toContain('HIDDEN_IFRAME')
+      expect(result.score).toBe(0.05)
+    }
+  })
+
+  it('gives a hidden cross-site iframe its configured risk score', () => {
+    const result = checkPage({
+      title: '',
+      documentElement: { clientHeight: 800, clientWidth: 1200 },
+      defaultView: {
+        getComputedStyle: () => ({ display: 'none', visibility: 'visible' }),
+      },
+      querySelectorAll: (selector: string) =>
+        selector === 'iframe'
+          ? [{
+              tagName: 'IFRAME',
+              getAttribute: (name: string) =>
+                name === 'src' ? 'https://attacker.test/frame' : null,
+              hasAttribute: () => false,
+              getBoundingClientRect: () => ({
+                width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0,
+              }),
+            }]
+          : [],
+    } as unknown as Document, new URL('https://example.com/') as unknown as Location)
+
+    expect(result.reasons).toContain('HIDDEN_IFRAME')
+    expect(result.score).toBe(0.2)
+  })
+
+  it('increases hidden cross-site iframe risk when a password field is present', () => {
+    const result = checkPage({
+      title: '',
+      documentElement: { clientHeight: 800, clientWidth: 1200 },
+      defaultView: {
+        getComputedStyle: () => ({ display: 'none', visibility: 'visible' }),
+      },
+      querySelectorAll: (selector: string) => {
+        if (selector === 'iframe') {
+          return [{
+            tagName: 'IFRAME',
+            getAttribute: (name: string) =>
+              name === 'src' ? 'https://attacker.test/frame' : null,
+            hasAttribute: () => false,
+            getBoundingClientRect: () => ({
+              width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0,
+            }),
+          }]
+        }
+
+        if (selector === 'input[type="password"]') {
+          return [{
+            tagName: 'INPUT',
+            form: mockForm('/login'),
+          }]
+        }
+
+        return []
+      },
+    } as unknown as Document, new URL('https://example.com/') as unknown as Location)
+
+    expect(result.reasons).toContain('HIDDEN_IFRAME')
+    expect(result.score).toBeGreaterThanOrEqual(0.5)
+  })
+
+  it('ignores insecure login on IPv6 localhost', () => {
+    const result = checkPage({
+      title: '',
+      documentElement: { clientHeight: 800, clientWidth: 1200 },
+      defaultView: {
+        getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+      },
+      querySelectorAll: (selector: string) =>
+        selector === 'input[type="password"]'
+          ? [{
+              tagName: 'INPUT',
+              form: mockForm('/login'),
+            }]
+          : [],
+    } as unknown as Document, new URL('http://[::1]:8080/') as unknown as Location)
+
+    expect(result.reasons).not.toContain('INSECURE_LOGIN')
+  })
+
   it('flags insecure password pages while ignoring localhost and HTTPS', () => {
-    const passwords = [{ tagName: 'INPUT', form: { action: '/login' } }]
+    const passwords = [{ tagName: 'INPUT', form: mockForm('/login') }]
     expect(page('http://example.test/', { passwords })).toContain('INSECURE_LOGIN')
     expect(page('https://example.test/', { passwords })).not.toContain('INSECURE_LOGIN')
     expect(page('http://localhost:8080/', { passwords })).not.toContain('INSECURE_LOGIN')

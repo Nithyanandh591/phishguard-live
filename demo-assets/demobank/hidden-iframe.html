@@ -8,8 +8,12 @@
 <body>
   <main>
     <h1>Hidden iframe demo</h1>
-    <p>This local page contains an inert, hidden about:blank frame for testing.</p>
+    <p>This harmless page tests contextual hidden cross-site iframe detection.</p>
+    <form method="post" action="/collect">
+      <label>Demo password <input type="password" name="demo-password" autocomplete="off"></label>
+      <button type="submit">Submit demo form</button>
+    </form>
   </main>
-  <iframe title="Inert hidden demo frame" src="about:blank" style="display:none"></iframe>
+  <iframe title="Cross-site hidden demo frame" src="http://127.0.0.1:8081/" style="display:none"></iframe>
 </body>
 </html>
