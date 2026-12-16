@@ -5,6 +5,12 @@ export default defineManifest({
   name: 'PhishGuard Live',
   version: '0.1.0',
   action: { default_popup: 'index.html' },
+  content_scripts: [{
+    matches: ['http://*/*', 'https://*/*'],
+    js: ['src/page/content.ts'],
+    run_at: 'document_idle',
+    all_frames: false,
+  }],
   background: { service_worker: 'src/background.ts', type: 'module' },
   permissions: ['storage', 'offscreen', 'webNavigation'],
   host_permissions: ['<all_urls>'],

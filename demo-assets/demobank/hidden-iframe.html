@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hidden frame demo</title>
+</head>
+<body>
+  <main>
+    <h1>Hidden iframe demo</h1>
+    <p>This harmless page tests contextual hidden cross-site iframe detection.</p>
+    <form method="post" action="/collect">
+      <label>Demo password <input type="password" name="demo-password" autocomplete="off"></label>
+      <button type="submit">Submit demo form</button>
+    </form>
+  </main>
+  <iframe title="Cross-site hidden demo frame" src="http://127.0.0.1:8081/" style="display:none"></iframe>
+</body>
+</html>
