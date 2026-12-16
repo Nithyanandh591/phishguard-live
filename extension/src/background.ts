@@ -85,6 +85,8 @@ async function handlePageVerdict(
   };
 }
 
+const pageVerdictQueues = new Map<number, Promise<unknown>>()
+
 chrome.runtime.onMessage.addListener(
   (message: unknown, sender, sendResponse) => {
     if (
@@ -98,10 +100,14 @@ chrome.runtime.onMessage.addListener(
         return false;
       }
 
-      void handlePageVerdict(message, sender)
-        .then(sendResponse)
-        .catch(() => sendResponse({ ok: false }));
-      return true;
+      const tabId = sender.tab?.id
+      const previous = (tabId !== undefined ? pageVerdictQueues.get(tabId) : undefined) ?? Promise.resolve()
+      const next = previous
+        .then(() => handlePageVerdict(message, sender))
+        .catch(() => ({ ok: false }))
+      if (tabId !== undefined) pageVerdictQueues.set(tabId, next)
+      void next.then(sendResponse)
+      return true
     }
     if (!isExtensionSender(sender)) {
       sendResponse({ ok: false, error: "unauthorized message" });
@@ -138,6 +144,7 @@ chrome.webNavigation.onBeforeNavigate.addListener((details) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
+  pageVerdictQueues.delete(tabId);
   void removeLatestUrlVerdict(tabId);
   void removeLatestPageVerdict(tabId);
 });

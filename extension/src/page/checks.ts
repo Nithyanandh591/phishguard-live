@@ -18,6 +18,8 @@ const RISK: Record<PageReasonCode, number> = {
 function isHidden(frame: HTMLIFrameElement, doc: Document): boolean {
   const style = doc.defaultView?.getComputedStyle(frame)
   if (style?.display === 'none' || style?.visibility === 'hidden') return true
+  if (Number.parseFloat(style?.opacity ?? '1') === 0) return true
+
   const rect = frame.getBoundingClientRect()
   return rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.right <= 0 ||
     rect.top >= doc.documentElement.clientHeight || rect.left >= doc.documentElement.clientWidth
@@ -39,8 +41,9 @@ function mentionedBrands(doc: Document): string[] {
 }
 
 function sameSite(a: URL, b: URL): boolean {
-  const da = getDomain(a.hostname)
-  const db = getDomain(b.hostname)
+  const opts = { allowPrivateDomains: true }
+  const da = getDomain(a.hostname, opts)
+  const db = getDomain(b.hostname, opts)
 
   if (da && db) return da === db
 
@@ -50,13 +53,14 @@ function sameSite(a: URL, b: URL): boolean {
 function isCrossSiteWebFrame(
   frame: HTMLIFrameElement,
   pageUrl: URL,
+  base: string,
 ): boolean {
   const src = frame.getAttribute('src')
 
   if (!src || frame.hasAttribute('srcdoc')) return false
 
   try {
-    const target = new URL(src, pageUrl.href)
+    const target = new URL(src, base)
 
     return (
       (target.protocol === 'http:' || target.protocol === 'https:') &&
@@ -65,6 +69,10 @@ function isCrossSiteWebFrame(
   } catch {
     return false
   }
+}
+
+function isLoopbackHost(h: string): boolean {
+  return h === 'localhost' || h === '127.0.0.1' || h === '[::1]'
 }
 
 export function checkPage(doc: Document, location: Location): PageChecksResult {
@@ -86,17 +94,34 @@ export function checkPage(doc: Document, location: Location): PageChecksResult {
     pageUrl.hostname === '[::1]'
 
   let crossSiteForm = false
+  let insecureSubmit = false
+
   for (const password of passwords) {
     const form = password.form
     if (!form) continue
-    try {
-      const target = new URL(form.getAttribute('action') ?? '', pageUrl.href)
-      if ((target.protocol === 'http:' || target.protocol === 'https:') && target.origin !== pageUrl.origin) {
+
+    const actions = [form.getAttribute('action') ?? '']
+    for (const el of Array.from(form.elements)) {
+      const override = el.getAttribute('formaction')
+      if (override !== null) actions.push(override)
+    }
+
+    for (const action of actions) {
+      try {
+        const target = new URL(action, doc.baseURI)
+        if (target.protocol !== 'http:' && target.protocol !== 'https:') continue
+        if (target.origin === pageUrl.origin) continue
+
         addReason('PASSWORD_FIELD_CROSS_ORIGIN')
+
         if (!sameSite(target, pageUrl)) crossSiteForm = true
+
+        if (target.protocol === 'http:' && !isLoopbackHost(target.hostname)) {
+          insecureSubmit = true
+        }
+      } catch {
+        // An unparseable action is not treated as cross-origin.
       }
-    } catch {
-      // An unparseable action is not treated as cross-origin.
     }
   }
 
@@ -110,7 +135,7 @@ export function checkPage(doc: Document, location: Location): PageChecksResult {
     addReason('HIDDEN_IFRAME')
   }
 
-  const crossSiteHiddenFrame = hiddenFrames.some((f) => isCrossSiteWebFrame(f, pageUrl))
+  const crossSiteHiddenFrame = hiddenFrames.some((f) => isCrossSiteWebFrame(f, pageUrl, doc.baseURI))
 
   const hostname = pageUrl.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '')
 
@@ -129,7 +154,7 @@ export function checkPage(doc: Document, location: Location): PageChecksResult {
   const weight = (reason: PageReasonCode): number => {
     switch (reason) {
       case 'PASSWORD_FIELD_CROSS_ORIGIN':
-        return crossSiteForm ? RISK.PASSWORD_FIELD_CROSS_ORIGIN : 0.2
+        return crossSiteForm || insecureSubmit ? RISK.PASSWORD_FIELD_CROSS_ORIGIN : 0.2
 
       case 'HIDDEN_IFRAME':
         return crossSiteHiddenFrame ? RISK.HIDDEN_IFRAME : 0.05

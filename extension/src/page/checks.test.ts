@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { checkPage } from './checks'
 import type { PageReasonCode } from '../lib/messages'
 
-function mockForm(action: string, propertyAction?: unknown) {
+function mockForm(
+  action: string,
+  propertyAction?: unknown,
+  elements: Array<{ getAttribute: (name: string) => string | null }> = [],
+) {
   return {
     action: propertyAction ?? action,
+    elements,
     getAttribute: (name: string) => (name === 'action' ? action : null),
   }
 }
@@ -21,7 +26,7 @@ interface MockElement {
   }
   src?: string
   srcdoc?: boolean
-  style?: { display?: string; visibility?: string }
+  style?: { display?: string; visibility?: string; opacity?: string }
   rect?: { width: number; height: number; top: number; left: number; right: number; bottom: number }
 }
 
@@ -34,12 +39,14 @@ function page(
     ...(options.images ?? []),
   ]
   const doc = {
+    baseURI: href,
     title: options.title ?? '',
     documentElement: { clientHeight: 800, clientWidth: 1200 },
     defaultView: {
       getComputedStyle: (element: MockElement) => ({
         display: element.style?.display ?? 'block',
         visibility: element.style?.visibility ?? 'visible',
+        opacity: element.style?.opacity ?? '1',
       }),
     },
     querySelectorAll: (selector: string) => {
@@ -85,9 +92,97 @@ describe('page checks', () => {
     } as unknown as Document, new URL('https://www.example.com/') as unknown as Location)
 
     expect(result.reasons).toContain('PASSWORD_FIELD_CROSS_ORIGIN')
-    expect(result.score).toBeLessThan(0.5)
+    expect(result.score).toBeCloseTo(0.2)
   })
 
+  it('treats separate private-suffix tenants as different sites', () => {
+    const result = checkPage({
+      title: '',
+      baseURI: 'https://foo.github.io/',
+      documentElement: { clientHeight: 800, clientWidth: 1200 },
+      defaultView: {
+        getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+      },
+      querySelectorAll: (selector: string) =>
+        selector === 'input[type="password"]'
+          ? [{
+              tagName: 'INPUT',
+              form: mockForm('https://bar.github.io/submit'),
+            }]
+          : [],
+    } as unknown as Document, new URL('https://foo.github.io/') as unknown as Location)
+
+    expect(result.reasons).toContain('PASSWORD_FIELD_CROSS_ORIGIN')
+    expect(result.score).toBeGreaterThanOrEqual(0.65)
+  })
+
+  it('assigns high risk to password submissions over external HTTP', () => {
+    const result = checkPage({
+      title: '',
+      baseURI: 'https://example.com/',
+      documentElement: { clientHeight: 800, clientWidth: 1200 },
+      defaultView: {
+        getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+      },
+      querySelectorAll: (selector: string) =>
+        selector === 'input[type="password"]'
+          ? [{
+              tagName: 'INPUT',
+              form: mockForm('http://example.com/submit'),
+            }]
+          : [],
+    } as unknown as Document, new URL('https://example.com/') as unknown as Location)
+
+    expect(result.reasons).toContain('PASSWORD_FIELD_CROSS_ORIGIN')
+    expect(result.score).toBeGreaterThanOrEqual(0.65)
+  })
+
+  it('resolves relative form actions against the document base URL', () => {
+    const result = checkPage({
+      title: '',
+      baseURI: 'https://evil.example/',
+      documentElement: { clientHeight: 800, clientWidth: 1200 },
+      defaultView: {
+        getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+      },
+      querySelectorAll: (selector: string) =>
+        selector === 'input[type="password"]'
+          ? [{
+              tagName: 'INPUT',
+              form: mockForm('/submit'),
+            }]
+          : [],
+    } as unknown as Document, new URL('https://login.example.test/') as unknown as Location)
+
+    expect(result.reasons).toContain('PASSWORD_FIELD_CROSS_ORIGIN')
+    expect(result.score).toBeGreaterThanOrEqual(0.65)
+  })
+
+  it('checks submit-button formaction overrides', () => {
+    const result = checkPage({
+      title: '',
+      baseURI: 'https://login.example.test/',
+      documentElement: { clientHeight: 800, clientWidth: 1200 },
+      defaultView: {
+        getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+      },
+      querySelectorAll: (selector: string) =>
+        selector === 'input[type="password"]'
+          ? [{
+              tagName: 'INPUT',
+              form: mockForm('/submit', undefined, [
+                {
+                  getAttribute: (name: string) =>
+                    name === 'formaction' ? 'https://collector.other.test/submit' : null,
+                },
+              ]),
+            }]
+          : [],
+    } as unknown as Document, new URL('https://login.example.test/') as unknown as Location)
+
+    expect(result.reasons).toContain('PASSWORD_FIELD_CROSS_ORIGIN')
+    expect(result.score).toBeGreaterThanOrEqual(0.65)
+  })
   it('uses the form action attribute even when an input is named action', () => {
     const result = checkPage({
       title: '',
@@ -116,11 +211,13 @@ describe('page checks', () => {
     const invisible = { ...visibleFrame, style: { visibility: 'hidden' } }
     const zeroSize = { ...visibleFrame, rect: { ...visibleFrame.rect!, width: 0 } }
     const offscreen = { ...visibleFrame, rect: { ...visibleFrame.rect!, top: 900, bottom: 1100 } }
+    const transparent = { ...visibleFrame, style: { opacity: '0' } }
     expect(page('https://example.test/', { frames: [hidden] })).toContain('HIDDEN_IFRAME')
     expect(page('https://example.test/', { frames: [invisible] })).toContain('HIDDEN_IFRAME')
     expect(page('https://example.test/', { frames: [zeroSize] })).toContain('HIDDEN_IFRAME')
     expect(page('https://example.test/', { frames: [offscreen] })).toContain('HIDDEN_IFRAME')
     expect(page('https://example.test/', { frames: [visibleFrame] })).not.toContain('HIDDEN_IFRAME')
+    expect(page('https://example.test/', { frames: [transparent] })).toContain('HIDDEN_IFRAME')
   })
 
   it('gives hidden frames without a cross-site URL only a minimal score', () => {
@@ -251,10 +348,11 @@ describe('page checks', () => {
 
   it('returns a bounded score and only page reason codes', () => {
     const result = checkPage({
+      baseURI: 'http://example.test/',
       title: 'PayPal sign in', documentElement: { clientHeight: 800, clientWidth: 1200 },
       defaultView: { getComputedStyle: () => ({ display: 'block', visibility: 'visible' }) },
       querySelectorAll: (selector: string) => selector === 'input[type="password"]'
-        ? [{ tagName: 'INPUT', form: { action: 'https://elsewhere.test/' } }]
+        ? [{ tagName: 'INPUT', form: mockForm('https://elsewhere.test/') }]
         : selector === 'iframe' ? [] : [],
     } as unknown as Document, new URL('http://example.test/') as unknown as Location)
     expect(result.score).toBeGreaterThan(0)
