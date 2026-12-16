@@ -9,7 +9,7 @@ export interface PageChecksResult {
 const allowedReasons = new Set<PageReasonCode>(PAGE_REASON_CODES)
 const RISK: Record<PageReasonCode, number> = {
   PASSWORD_FIELD_CROSS_ORIGIN: 0.65,
-  HIDDEN_IFRAME: 0.55,
+  HIDDEN_IFRAME: 0.2,
   INSECURE_LOGIN: 0.4,
   BRAND_DOMAIN_MISMATCH: 0.55,
 }
@@ -39,16 +39,26 @@ function mentionedBrands(doc: Document): string[] {
 
 export function checkPage(doc: Document, location: Location): PageChecksResult {
   const reasons: PageReasonCode[] = []
+
   const addReason = (reason: PageReasonCode) => {
-    if (allowedReasons.has(reason) && !reasons.includes(reason)) reasons.push(reason)
+    if (allowedReasons.has(reason) && !reasons.includes(reason)) {
+      reasons.push(reason)
+    }
   }
+
   const passwords = [...doc.querySelectorAll<HTMLInputElement>('input[type="password"]')]
+  const hasPasswordField = passwords.length > 0
+
   const pageUrl = new URL(location.href)
-  const isLocalhost = pageUrl.hostname === 'localhost' || pageUrl.hostname === '127.0.0.1' || pageUrl.hostname === '::1'
+  const isLocalhost =
+    pageUrl.hostname === 'localhost' ||
+    pageUrl.hostname === '127.0.0.1' ||
+    pageUrl.hostname === '::1'
 
   for (const password of passwords) {
-    const form = password.form
+    const {form} = password
     if (!form) continue
+
     try {
       if (new URL(form.action || pageUrl.href, pageUrl.href).origin !== pageUrl.origin) {
         addReason('PASSWORD_FIELD_CROSS_ORIGIN')
@@ -57,18 +67,41 @@ export function checkPage(doc: Document, location: Location): PageChecksResult {
       // Invalid actions do not get treated as a trustworthy cross-origin match.
     }
   }
-  if (passwords.length > 0 && pageUrl.protocol !== 'https:' && !isLocalhost) addReason('INSECURE_LOGIN')
+
+  if (hasPasswordField && pageUrl.protocol !== 'https:' && !isLocalhost) {
+    addReason('INSECURE_LOGIN')
+  }
+
   if ([...doc.querySelectorAll<HTMLIFrameElement>('iframe')].some((frame) => isHidden(frame, doc))) {
     addReason('HIDDEN_IFRAME')
   }
 
   const hostname = pageUrl.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '')
+
   const mismatchedBrand = mentionedBrands(doc).some((brand) => {
-    const officialDomains = brands[brand as keyof typeof brands].map((domain) => domain.toLowerCase())
-    return !officialDomains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`))
+    const officialDomains = brands[brand as keyof typeof brands].map((domain) =>
+      domain.toLowerCase(),
+    )
+
+    return !officialDomains.some(
+      (domain) => hostname === domain || hostname.endsWith(`.${domain}`),
+    )
   })
+
   if (mismatchedBrand) addReason('BRAND_DOMAIN_MISMATCH')
 
-  const score = Math.min(1, reasons.reduce((total, reason) => total + RISK[reason], 0))
+  const weight = (reason: PageReasonCode): number =>
+    reason === 'BRAND_DOMAIN_MISMATCH' && !hasPasswordField
+      ? 0.15
+      : RISK[reason]
+
+  let score = reasons.reduce((sum, reason) => sum + weight(reason), 0)
+
+  if (reasons.includes('HIDDEN_IFRAME') && hasPasswordField) {
+    score += 0.35
+  }
+
+  score = Math.min(1, score)
+
   return { score, reasons }
 }
