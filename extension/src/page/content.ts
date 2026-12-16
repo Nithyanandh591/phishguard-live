@@ -3,9 +3,7 @@ import { checkPage } from './checks'
 import { getReasonMessage } from '../lib/reasonMessages'
 import { getSettings, getTrustedHosts } from '../lib/storage'
 
-const MAX_ELEMENTS = 5000
-const OBSERVE_MS = 10_000
-const DEBOUNCE_MS = 120
+const MIN_SCAN_INTERVAL_MS = 2_000
 const bannerId = 'phishguard-page-check-banner'
 let bannerHost: HTMLElement | null = null
 let bannerDismissed = false
@@ -26,7 +24,21 @@ function updateBanner(score: number, reasons: readonly string[], warnThreshold: 
     removeBanner()
     return
   }
-  if (bannerDismissed || bannerHost) return
+  if (bannerDismissed) return
+
+  if (bannerHost?.isConnected) {
+    const list = bannerHost.shadowRoot?.querySelector('ul')
+    if (list) {
+      list.textContent = ''
+      for (const reason of reasons) {
+        const item = document.createElement('li')
+        item.textContent = getReasonMessage(reason)
+        list.append(item)
+      }
+      return
+    }
+  }
+  bannerHost = null
 
   const host = document.createElement('div')
   host.id = bannerId
@@ -61,10 +73,15 @@ function updateBanner(score: number, reasons: readonly string[], warnThreshold: 
 }
 
 async function scan(): Promise<void> {
-  if (document.getElementsByTagName('*').length > MAX_ELEMENTS) return
   const [settings, trustedHosts] = await Promise.all([getSettings(), getTrustedHosts()])
   if (!settings.layers.page || isTrustedHost(location.hostname, trustedHosts)) {
     removeBanner()
+    void chrome.runtime.sendMessage({
+      type: 'PAGE_VERDICT',
+      version: 1,
+      score: 0,
+      reasons: [],
+    }).catch(() => undefined)
     return
   }
   const result = checkPage(document, location)
@@ -80,19 +97,45 @@ async function scan(): Promise<void> {
 }
 
 function startPageChecks(): void {
-  let debounceTimer: number | undefined
-  const run = () => { void scan().catch(() => undefined) }
+  let lastScanAt = Number.NEGATIVE_INFINITY
+  let scanTimer: number | undefined
+  let scanning = false
+  let pending = false
+  const run = async () => {
+    if (scanning) {
+      pending = true
+      return
+    }
+    scanning = true
+    lastScanAt = Date.now()
+    try {
+      await scan()
+    } catch {
+      // A failed scan should not interrupt observation of later page changes.
+    } finally {
+      scanning = false
+      if (pending) {
+        pending = false
+        requestScan()
+      }
+    }
+  }
+  const requestScan = () => {
+    if (scanTimer !== undefined) return
+    const delay = Math.max(0, MIN_SCAN_INTERVAL_MS - (Date.now() - lastScanAt))
+    scanTimer = window.setTimeout(() => {
+      scanTimer = undefined
+      void run()
+    }, delay)
+  }
   const observer = new MutationObserver(() => {
-    if (document.getElementsByTagName('*').length > MAX_ELEMENTS) return
-    if (debounceTimer !== undefined) window.clearTimeout(debounceTimer)
-    debounceTimer = window.setTimeout(run, DEBOUNCE_MS)
+    requestScan()
   })
-  run()
+  requestScan()
   observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true })
-  window.setTimeout(() => {
-    observer.disconnect()
-    if (debounceTimer !== undefined) window.clearTimeout(debounceTimer)
-  }, OBSERVE_MS)
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && (changes.settings || changes.trustedHosts)) requestScan()
+  })
 }
 
 if (window.top === window) startPageChecks()
