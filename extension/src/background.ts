@@ -11,6 +11,7 @@ import { infer } from "./lib/inferenceClient";
 import { isContentScriptSender, isExtensionSender } from "./lib/sender";
 import { setPipelineBloom } from "./lib/pipeline";
 import { loadBlocklist } from "./lib/bloom";
+import { loadTopSites, setLoadedTopSites } from "./lib/topSites";
 import { getAllTimingStats } from "./lib/timing";
 import { handleNavigation } from "./lib/navigationHandler";
 import {
@@ -34,6 +35,15 @@ void loadBlocklist()
   .catch((error: unknown) => {
     console.warn(
       "PhishGuard blocklist failed to load; continuing with an empty blocklist.",
+      error,
+    );
+  });
+
+void loadTopSites()
+  .then(setLoadedTopSites)
+  .catch((error: unknown) => {
+    console.warn(
+      "PhishGuard top sites failed to load; continuing without them.",
       error,
     );
   });
