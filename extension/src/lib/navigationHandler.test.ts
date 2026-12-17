@@ -29,7 +29,7 @@ describe('navigation verdict handling', () => {
     expect(setLatestUrlVerdict).not.toHaveBeenCalled()
   })
 
-  it('stores the navigation start time with the verdict before redirecting', async () => {
+  it('stores warn verdicts without redirecting', async () => {
     vi.mocked(runPipeline).mockResolvedValue({
       skipped: false,
       signal: {
@@ -41,10 +41,32 @@ describe('navigation verdict handling', () => {
 
     await handleNavigation({ tabId: 3, frameId: 0, url: 'https://example.test/path', timeStamp: 75 })
 
-    expect(setLatestUrlVerdict).toHaveBeenCalledWith(3, expect.objectContaining({ navStartedAt: 75 }))
-    expect(chrome.tabs.update).toHaveBeenCalledOnce()
+    expect(setLatestUrlVerdict).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ verdict: 'warn', navStartedAt: 75 }),
+    )
+    expect(chrome.tabs.update).not.toHaveBeenCalled()
   })
 
+  it('redirects when the stored verdict is block', async () => {
+    vi.mocked(runPipeline).mockResolvedValue({
+      skipped: false,
+      signal: {
+        type: 'URL_VERDICT', version: 1, verdict: 'block', score: 0.9,
+        reasons: ['URL_MODEL_HIGH'], url: 'https://example.test/path', timestamp: 100,
+      },
+    })
+    vi.mocked(setLatestUrlVerdict).mockResolvedValue(true)
+
+    await handleNavigation({ tabId: 3, frameId: 0, url: 'https://example.test/path', timeStamp: 75 })
+
+    expect(chrome.tabs.update).toHaveBeenCalledOnce()
+    expect(chrome.tabs.update).toHaveBeenCalledWith(3, {
+      url: expect.stringMatching(
+        /warning\.html\?url=https%3A%2F%2Fexample\.test%2Fpath&verdict=block/,
+      ),
+    })
+  })
   it('does not redirect when the verdict loses its freshness comparison', async () => {
     vi.mocked(runPipeline).mockResolvedValue({
       skipped: false,
