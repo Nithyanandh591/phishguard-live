@@ -38,7 +38,7 @@ export async function handleNavigation(details: NavigationDetails): Promise<void
     if (!result.signal || result.signal.type !== 'URL_VERDICT') return
     const signal: StoredUrlVerdict = { ...result.signal, type: 'URL_VERDICT', navStartedAt: details.timeStamp }
     const stored = await setLatestUrlVerdict(details.tabId, signal)
-    if (!stored || signal.verdict === 'allow') return
+    if (!stored || signal.verdict !== 'block') return
 
     const params = new URLSearchParams({
       url: details.url,
