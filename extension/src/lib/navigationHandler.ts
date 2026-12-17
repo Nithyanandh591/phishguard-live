@@ -29,6 +29,7 @@ export async function handleNavigation(details: NavigationDetails): Promise<void
   if (isWarningPage(details.url)) return
 
   try {
+    await removeLatestPageVerdict(details.tabId)
     const result = await runPipeline(details.url)
     if (result.skipped) {
       await clearLatestUrlVerdict(details.tabId, details.timeStamp)

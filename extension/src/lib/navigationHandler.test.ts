@@ -61,6 +61,11 @@ describe('navigation verdict handling', () => {
     await handleNavigation({ tabId: 3, frameId: 0, url: 'https://example.test/path', timeStamp: 75 })
 
     expect(chrome.tabs.update).toHaveBeenCalledOnce()
+    expect(chrome.tabs.update).toHaveBeenCalledWith(3, {
+      url: expect.stringMatching(
+        /warning\.html\?url=https%3A%2F%2Fexample\.test%2Fpath&verdict=block/,
+      ),
+    })
   })
   it('does not redirect when the verdict loses its freshness comparison', async () => {
     vi.mocked(runPipeline).mockResolvedValue({
