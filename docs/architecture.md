@@ -20,8 +20,9 @@ flowchart LR
 ## URL message flow
 
 1. The MV3 service worker receives a top-level navigation through `webNavigation.onBeforeNavigate`.
-2. The navigation hook sends the URL to the pipeline, which canonicalizes it, checks local allow/block data, extracts features, and asks the offscreen document for ONNX inference when needed.
-3. The offscreen document runs the local ONNX model and returns the score. The pipeline combines it with rule signals and returns a URL verdict.
-4. The worker stores that verdict in `chrome.storage.session` for the tab. For a warn or block verdict it updates the tab to the local warning page; an allowed navigation continues.
+2. The navigation hook sends the URL to the pipeline, which canonicalizes it and checks local allow/block data.
+3. The pipeline checks the bundled top-sites list using an exact hostname match. A match returns an allow verdict before feature extraction, Bloom-filter checks, and model inference. Page-level checks still run separately.
+4. For other URLs, the pipeline extracts features and asks the offscreen document for ONNX inference when needed. It combines the model score with rule signals and returns a URL verdict.
+5. The worker stores that verdict in `chrome.storage.session` for the tab. For a warn or block verdict it updates the tab to the local warning page; an allowed navigation continues.
 
 MV3 does not let the extension pause the original request while this work runs. Therefore, the warning page replaces the destination after the request starts.

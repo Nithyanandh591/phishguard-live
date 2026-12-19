@@ -42,6 +42,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         popup: resolve(fileURLToPath(new URL('.', import.meta.url)), 'index.html'),
+        options: resolve(fileURLToPath(new URL('.', import.meta.url)), 'options.html'),
         warning: resolve(fileURLToPath(new URL('.', import.meta.url)), 'warning.html'),
         offscreen: resolve(fileURLToPath(new URL('.', import.meta.url)), 'offscreen.html'),
       },

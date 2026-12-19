@@ -64,7 +64,7 @@ function VoicePanel() {
 }
 
 function SettingsLink() {
-  return <a href={`chrome://extensions/?id=${chrome.runtime.id}`} target="_blank" rel="noreferrer">Extension settings</a>
+  return <a href="#settings" onClick={(event) => { event.preventDefault(); void chrome.runtime.openOptionsPage() }}>Settings and history</a>
 }
 
 function Diagnostics() {
