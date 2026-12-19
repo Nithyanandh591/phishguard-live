@@ -21,6 +21,7 @@ beforeEach(() => {
     getTemporaryBypass: vi.fn(async () => null),
     getTrustedHosts: vi.fn(async () => []),
     getBlockedHosts: vi.fn(async () => []),
+    isTopSite: vi.fn(() => false),
     bloom: { has: vi.fn(() => false) },
     getSensitivity: vi.fn(async (): Promise<Sensitivity> => 'balanced'),
     appendHistory: vi.fn(async () => true),
@@ -68,6 +69,51 @@ describe('navigation pipeline', () => {
     signal = (await runPipeline(parsed.original, deps)).signal
     expect(signal?.reasons).toEqual(['KNOWN_PHISHING'])
     expect(deps.appendHistory).toHaveBeenCalled()
+  })
+
+  it('allows top sites after the user blocklist and before Bloom and inference', async () => {
+    vi.mocked(deps.isTopSite).mockReturnValue(true)
+    const result = await runPipeline(parsed.original, deps)
+    expect(result.signal).toMatchObject({ verdict: 'allow', score: 0, reasons: [] })
+    expect(deps.bloom.has).not.toHaveBeenCalled()
+    expect(deps.infer).not.toHaveBeenCalled()
+  })
+
+  it('keeps a host in the user blocklist blocked when it is also a top site', async () => {
+    vi.mocked(deps.isTopSite).mockReturnValue(true)
+    vi.mocked(deps.getBlockedHosts).mockResolvedValue(['example.com'])
+    const result = await runPipeline(parsed.original, deps)
+    expect(result.signal).toMatchObject({ verdict: 'block', reasons: ['KNOWN_PHISHING'] })
+    expect(deps.isTopSite).not.toHaveBeenCalled()
+  })
+
+  it('overrides Bloom hits for top sites and preserves stage order', async () => {
+    const stages: string[] = []
+    vi.mocked(deps.getTemporaryBypass).mockImplementation(async () => { stages.push('bypass'); return null })
+    vi.mocked(deps.getTrustedHosts).mockImplementation(async () => { stages.push('allowlist'); return [] })
+    vi.mocked(deps.getBlockedHosts).mockImplementation(async () => { stages.push('blocklist'); return [] })
+    vi.mocked(deps.isTopSite).mockImplementation(() => { stages.push('topsites'); return true })
+    vi.mocked(deps.bloom.has).mockImplementation(() => { stages.push('bloom'); return true })
+    const result = await runPipeline(parsed.original, deps)
+    expect(result.signal).toMatchObject({ verdict: 'allow', reasons: [] })
+    expect(stages).toEqual(['bypass', 'allowlist', 'blocklist', 'topsites'])
+  })
+
+  it('blocks a Bloom hit when the host is not a top site', async () => {
+    vi.mocked(deps.isTopSite).mockReturnValue(false)
+    vi.mocked(deps.bloom.has).mockReturnValue(true)
+    const result = await runPipeline(parsed.original, deps)
+    expect(result.signal?.verdict).toBe('block')
+    expect(result.signal?.reasons).toContain('KNOWN_PHISHING')
+    expect(deps.infer).not.toHaveBeenCalled()
+  })
+
+  it('blocks a high model score when the host is not a top site', async () => {
+    vi.mocked(deps.isTopSite).mockReturnValue(false)
+    vi.mocked(deps.infer).mockResolvedValue({ ok: true, score: 0.95 })
+    const result = await runPipeline(parsed.original, deps)
+    expect(result.signal?.verdict).toBe('block')
+    expect(result.signal?.reasons).toContain('URL_MODEL_HIGH')
   })
 
   it('uses all configured sensitivity thresholds', async () => {

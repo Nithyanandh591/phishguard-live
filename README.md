@@ -60,9 +60,12 @@ Measured medians on the dummy model, in milliseconds: canonicalization 0.15; fea
 - The checked-in model is a neutral dummy model until the real model lands; its score is not a meaningful phishing prediction.
 - Voice detection is a later phase and is disabled in the current shared configuration.
 - The current checks are a prototype and do not guarantee that every phishing page will be detected.
+- The Top-Sites Guard allows listed popular domains past URL-level Bloom and model checks. Malicious or compromised content hosted on those domains may still pass URL-level checks and relies on page-level checks for detection.
 - In-page warning banners can be suppressed or removed by a hostile page. A toolbar badge is planned as a more trusted notification channel.
 - Page checks do not scan password forms inside iframes.
 - Page-check risk weights are currently hand-set and have not been tuned against a labelled dataset.
+- Top-site hits skip URL-level checks (Bloom filter and model), so abuse of a popular host is caught only by the page checks. Shorteners, paste sites and user-content hosts are excluded from the list (tools/top-sites-exclusions.json).
+- Pipeline stage order is an implementation choice and is not defined in docs/contracts.md.
 
 ## Roadmap
 

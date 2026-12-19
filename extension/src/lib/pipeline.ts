@@ -7,6 +7,13 @@ import type { ReasonCode, SignalMessage, Verdict } from './messages'
 import type { InferenceResponse } from './inferenceClient'
 import type { BloomFilter } from './bloom'
 import { infer as inferClient } from './inferenceClient'
+import { isTopSite } from './topSites'
+
+let startupReady: Promise<unknown> = Promise.resolve()
+
+export function setStartupReady(p: Promise<unknown>): void {
+  startupReady = p
+}
 
 export interface PipelineDependencies {
   canonicalize: (url: string) => CanonicalUrl
@@ -15,6 +22,7 @@ export interface PipelineDependencies {
   getTemporaryBypass: (host: string) => Promise<unknown>
   getTrustedHosts: () => Promise<string[]>
   getBlockedHosts: () => Promise<string[]>
+  isTopSite: (host: string) => boolean
   bloom: Pick<BloomFilter, 'has'>
   getSensitivity: () => Promise<Sensitivity>
   appendHistory: (entry: HistoryEntry) => Promise<boolean>
@@ -33,6 +41,7 @@ export const defaultPipelineDependencies: PipelineDependencies = {
   getTemporaryBypass,
   getTrustedHosts,
   getBlockedHosts,
+  isTopSite,
   bloom: { has: (host) => defaultBloom.has(host) },
   getSensitivity: async () => (await getSettings()).sensitivity,
   appendHistory,
@@ -44,6 +53,7 @@ let defaultBloom: Pick<BloomFilter, 'has'> = { has: () => false }
 export function setPipelineBloom(filter: BloomFilter): void { defaultBloom = filter }
 
 export async function runPipeline(url: string, deps: PipelineDependencies = defaultPipelineDependencies): Promise<PipelineResult> {
+  await startupReady
   if (url === 'warning.html' || skippedScheme.test(url)) return { skipped: true }
   const canonicalTimer = startTimer('pipeline.canonicalize')
   const parsed = deps.canonicalize(url)
@@ -68,9 +78,14 @@ export async function runPipeline(url: string, deps: PipelineDependencies = defa
   if (trusted.some((entry) => host === entry || host.endsWith(`.${entry}`))) return simple('allow', [])
   const blockTimer = startTimer('pipeline.blocklist')
   const blocked = await deps.getBlockedHosts()
-  const bloom = deps.bloom.has(host) || (parsed.registrableDomain !== null && deps.bloom.has(parsed.registrableDomain))
   blockTimer()
-  if (blocked.some((entry) => host === entry || host.endsWith(`.${entry}`)) || bloom) return simple('block', ['KNOWN_PHISHING'], 1)
+  if (blocked.some((entry) => host === entry || host.endsWith(`.${entry}`))) return simple('block', ['KNOWN_PHISHING'], 1)
+  const topSitesTimer = startTimer('pipeline.topsites')
+  const topSite = deps.isTopSite(host)
+  topSitesTimer()
+  if (topSite) return simple('allow', [])
+  const bloom = deps.bloom.has(host) || (parsed.registrableDomain !== null && deps.bloom.has(parsed.registrableDomain))
+  if (bloom) return simple('block', ['KNOWN_PHISHING'], 1)
 
   const featureTimer = startTimer('pipeline.features')
   let vector: Float32Array
