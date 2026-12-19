@@ -5,6 +5,7 @@ export default defineManifest({
   name: 'PhishGuard Live',
   version: '0.1.0',
   action: { default_popup: 'index.html' },
+  options_ui: { page: 'options.html', open_in_tab: true },
   content_scripts: [{
     matches: ['http://*/*', 'https://*/*'],
     js: ['src/page/content.ts'],
