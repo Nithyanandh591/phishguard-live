@@ -79,7 +79,7 @@ describe('navigation pipeline', () => {
     expect(deps.infer).not.toHaveBeenCalled()
   })
 
-  it('keeps a user-blocked top site blocked and checks user blocks before top sites', async () => {
+  it('keeps a host in the user blocklist blocked when it is also a top site', async () => {
     vi.mocked(deps.isTopSite).mockReturnValue(true)
     vi.mocked(deps.getBlockedHosts).mockResolvedValue(['example.com'])
     const result = await runPipeline(parsed.original, deps)
@@ -99,9 +99,21 @@ describe('navigation pipeline', () => {
     expect(stages).toEqual(['bypass', 'allowlist', 'blocklist', 'topsites'])
   })
 
-  it('does not change the verdict when the top sites set is empty', async () => {
-    expect((await runPipeline(parsed.original, deps)).signal?.verdict).toBe('allow')
-    expect(deps.isTopSite).toHaveBeenCalledWith('example.com')
+  it('blocks a Bloom hit when the host is not a top site', async () => {
+    vi.mocked(deps.isTopSite).mockReturnValue(false)
+    vi.mocked(deps.bloom.has).mockReturnValue(true)
+    const result = await runPipeline(parsed.original, deps)
+    expect(result.signal?.verdict).toBe('block')
+    expect(result.signal?.reasons).toContain('KNOWN_PHISHING')
+    expect(deps.infer).not.toHaveBeenCalled()
+  })
+
+  it('blocks a high model score when the host is not a top site', async () => {
+    vi.mocked(deps.isTopSite).mockReturnValue(false)
+    vi.mocked(deps.infer).mockResolvedValue({ ok: true, score: 0.95 })
+    const result = await runPipeline(parsed.original, deps)
+    expect(result.signal?.verdict).toBe('block')
+    expect(result.signal?.reasons).toContain('URL_MODEL_HIGH')
   })
 
   it('uses all configured sensitivity thresholds', async () => {

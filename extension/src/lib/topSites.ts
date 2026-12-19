@@ -31,10 +31,10 @@ export async function loadTopSites(): Promise<Set<string>> {
 }
 
 export function setLoadedTopSites(sites: ReadonlySet<string>): void {
-  loadedSites = new Set([...sites].map((site) => site.toLowerCase()))
+  loadedSites = new Set([...sites].map(normalizeEntry))
 }
 
-/** Matches only a listed host or its direct www alias. */
+/** Matches only an exact listed host after removing a single terminal dot. */
 export function isTopSite(host: string): boolean {
   return loadedSites.has(normalizeLookup(host))
 }

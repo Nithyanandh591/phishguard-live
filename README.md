@@ -64,6 +64,8 @@ Measured medians on the dummy model, in milliseconds: canonicalization 0.15; fea
 - In-page warning banners can be suppressed or removed by a hostile page. A toolbar badge is planned as a more trusted notification channel.
 - Page checks do not scan password forms inside iframes.
 - Page-check risk weights are currently hand-set and have not been tuned against a labelled dataset.
+- Top-site hits skip URL-level checks (Bloom filter and model), so abuse of a popular host is caught only by the page checks. Shorteners, paste sites and user-content hosts are excluded from the list (tools/top-sites-exclusions.json).
+- Pipeline stage order is an implementation choice and is not defined in docs/contracts.md.
 
 ## Roadmap
 

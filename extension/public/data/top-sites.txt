@@ -32,7 +32,6 @@ office.com
 sharepoint.com
 aaplimg.com
 dzen.ru
-github.com
 live.com
 trafficmanager.net
 gtld-servers.net
@@ -55,9 +54,7 @@ googlesyndication.com
 pinterest.com
 cloudflare.net
 zoom.us
-goo.gl
 icloud.com
-wa.me
 adobe.com
 whatsapp.com
 wordpress.org
@@ -115,7 +112,6 @@ root-servers.net
 azurefd.net
 reddit.com
 gvt2.com
-bit.ly
 aliyuncs.com
 amazon.dev
 fastly-edge.com
@@ -130,7 +126,6 @@ github.io
 nih.gov
 adobe.io
 w2rt6byl5nf1opmc-a.com
-dropbox.com
 android.com
 registrar-servers.com
 nflxso.net
@@ -150,7 +145,6 @@ tm-azurefd.net
 shopify.com
 akamaized.net
 azurewebsites.net
-forms.gle
 trbcdn.net
 mybluehost.me
 okcdn.ru
@@ -204,7 +198,6 @@ playstation.net
 awswaf.com
 kaspersky.com
 ebay.com
-medium.com
 wikimedia.org
 scorecardresearch.com
 unity3d.com
@@ -257,7 +250,6 @@ demdex.net
 shifen.com
 ttvnw.net
 bytefcdn-oversea.com
-t.co
 canva.com
 aliyuncsslbintl.com
 dnsmadeeasy.com
@@ -274,7 +266,6 @@ r2zb9by05ne1mdf3-a.com
 mobile.de
 telecid.ru
 imdb.com
-linktr.ee
 hubspot.com
 cdn-apple.com
 alidns.com
@@ -289,7 +280,7 @@ slack.com
 ibm.com
 nflxvideo.net
 nature.com
-www.gov.uk
+gov.uk
 chatgpt.site
 reuters.com
 googleadservices.com
@@ -312,7 +303,6 @@ wsj.com
 media-amazon.com
 launchdarkly.com
 grammarly.com
-tinyurl.com
 casalemedia.com
 miui.com
 wiley.com
@@ -413,7 +403,6 @@ washingtonpost.com
 scdn.co
 adnxs.com
 openstreetmap.org
-gitlab.com
 capcutapi.com
 vercel-dns-017.com
 myqcloud.com
@@ -755,7 +744,6 @@ yelp.com
 agora.io
 bild.de
 lijit.com
-mediafire.com
 homedepot.com
 chess.com
 sedo.com
@@ -812,7 +800,7 @@ rakuten.com
 px-cloud.net
 kleinanzeigen.de
 discordapp.com
-www.gov.br
+gov.br
 azure-devices.net
 ngenix.net
 onlyfans.com
@@ -1780,7 +1768,7 @@ bpcl.in
 bpexch.live
 sexvietdam.blog
 staseraintv.com
-www.nhs.uk
+nhs.uk
 gree-pf.net
 moviezda.me
 xn--18-3qi3cza3b2a2dxc4b9a.com
@@ -2092,7 +2080,6 @@ mitre.org
 logitech.com
 yahoo.cloud
 medal.tv
-mega.nz
 toasttab.com
 mindbox.ru
 thelancet.com
@@ -2216,7 +2203,6 @@ verizon.com
 truecaller.com
 pypi.org
 ringcentral.com
-notion.so
 opera.technology
 web.dev
 tribalfusion.com
@@ -2274,7 +2260,7 @@ jumpcloud.com
 bing.net
 americanexpress.com
 easy4ipcloud.com
-www.gov.cn
+gov.cn
 typekit.com
 innovid.com
 script.ac
@@ -2543,7 +2529,6 @@ wpsdns.com
 upwork.com
 scmp.com
 slate.com
-wetransfer.com
 tesla.services
 giex.ru
 bigcartel.com
@@ -2930,7 +2915,6 @@ dnsv5.com
 venturebeat.com
 ucoz.ru
 webs.com
-cutt.ly
 unmsapp.com
 microsoftazuread-sso.com
 azureedge.us
@@ -3219,7 +3203,6 @@ fastly-masque.net
 minutemedia-prebid.com
 smailru.net
 medscape.com
-pastebin.com
 amazon.com.tr
 wallapop.com
 zdxcloud.net
@@ -3603,7 +3586,7 @@ gatech.edu
 eset.systems
 lifehacker.com
 rs6.net
-www.gov.pl
+gov.pl
 smugmug.com
 xkcd.com
 volcfcdndvs1.com
@@ -4324,7 +4307,6 @@ mcafee.net
 uu.nl
 hyperliquid.xyz
 europapress.es
-is.gd
 fubo.tv
 amspbs.com
 libreoffice.org
@@ -4881,7 +4863,6 @@ zohopublic.com
 pornocarioca.com
 interfax.ru
 drive2.ru
-ow.ly
 siteground.biz
 honeygain.com
 onlamp.com
@@ -4999,3 +4980,22 @@ myportfolio.com
 belgium.be
 boots.com
 pythonhosted.org
+toolmatrix.plus
+gofile.io
+mediaset.it
+youradchoices.com
+n8n.io
+smooch.io
+francetravail.fr
+adweek.com
+weixinbridge.com
+theweathernetwork.com
+blick.ch
+azurerms.com
+bancodevenezuela.com
+google.mv
+marketo.com
+gdfsnt.com
+tiktokw.eu
+qvdt3feo.com
+akadns99.net
