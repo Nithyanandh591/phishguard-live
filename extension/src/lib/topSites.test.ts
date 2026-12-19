@@ -10,10 +10,11 @@ describe('top sites', () => {
   it('matches exact hosts and direct www aliases only', () => {
     setLoadedTopSites(new Set(['google.com', 'example.com']))
     expect(isTopSite('google.com')).toBe(true)
-    expect(isTopSite('www.google.com')).toBe(true)
+    expect(isTopSite('www.google.com')).toBe(false)
     expect(isTopSite('sites.google.com')).toBe(false)
     expect(isTopSite('tenant.github.io')).toBe(false)
     expect(isTopSite('evil.google.com')).toBe(false)
+    expect(isTopSite('google.com.')).toBe(true)
   })
 
   it('returns an empty set and warns when the file is missing', async () => {
@@ -33,6 +34,7 @@ describe('top sites', () => {
   it('loads domains while ignoring comments and blank lines', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('# header\nGoogle.com\n\nexample.com\n')))
     await expect(loadTopSites()).resolves.toEqual(new Set(['google.com', 'example.com']))
-    expect(isTopSite('www.google.com')).toBe(true)
+    expect(isTopSite('www.google.com')).toBe(false)
+    expect(isTopSite('google.com.')).toBe(true)
   })
 })

@@ -9,9 +9,9 @@ import {
 } from "./lib/storage";
 import { infer } from "./lib/inferenceClient";
 import { isContentScriptSender, isExtensionSender } from "./lib/sender";
-import { setPipelineBloom } from "./lib/pipeline";
+import { setPipelineBloom, setStartupReady } from "./lib/pipeline";
 import { loadBlocklist } from "./lib/bloom";
-import { loadTopSites, setLoadedTopSites } from "./lib/topSites";
+import { loadTopSites } from "./lib/topSites";
 import { getAllTimingStats } from "./lib/timing";
 import { handleNavigation } from "./lib/navigationHandler";
 import {
@@ -30,23 +30,16 @@ const BYPASS_DURATION_MS = 5 * 60 * 1000;
 
 const MAX_URL_LENGTH = 2048;
 
-void loadBlocklist()
+const blocklistLoad = loadBlocklist()
   .then(setPipelineBloom)
   .catch((error: unknown) => {
     console.warn(
-      "PhishGuard blocklist failed to load; continuing with an empty blocklist.",
+      'PhishGuard blocklist failed to load; continuing with an empty blocklist.',
       error,
-    );
-  });
+    )
+  })
 
-void loadTopSites()
-  .then(setLoadedTopSites)
-  .catch((error: unknown) => {
-    console.warn(
-      "PhishGuard top sites failed to load; continuing without them.",
-      error,
-    );
-  });
+setStartupReady(Promise.all([blocklistLoad, loadTopSites()]))
 
 async function handleProceedAnyway(
   message: unknown,

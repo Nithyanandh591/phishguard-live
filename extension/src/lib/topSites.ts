@@ -1,5 +1,11 @@
 let loadedSites = new Set<string>()
 
+const normalizeEntry = (host: string): string =>
+  host.trim().toLowerCase().replace(/\.$/, '').replace(/^www\./, '')
+
+const normalizeLookup = (host: string): string =>
+  host.toLowerCase().replace(/\.$/, '')
+
 /** Fetches the committed Tranco top sites list, failing open when unavailable. */
 export async function loadTopSites(): Promise<Set<string>> {
   try {
@@ -9,9 +15,13 @@ export async function loadTopSites(): Promise<Set<string>> {
       return new Set()
     }
 
-    const sites = new Set((await response.text()).split(/\r?\n/)
-      .map((line) => line.trim().toLowerCase())
-      .filter((line) => line.length > 0 && !line.startsWith('#')))
+    const sites = new Set(
+      (await response.text())
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0 && !line.startsWith('#'))
+        .map(normalizeEntry),
+    )
     setLoadedTopSites(sites)
     return sites
   } catch (error) {
@@ -26,7 +36,5 @@ export function setLoadedTopSites(sites: ReadonlySet<string>): void {
 
 /** Matches only a listed host or its direct www alias. */
 export function isTopSite(host: string): boolean {
-  const normalizedHost = host.toLowerCase()
-  return loadedSites.has(normalizedHost) ||
-    (normalizedHost.startsWith('www.') && loadedSites.has(normalizedHost.slice(4)))
+  return loadedSites.has(normalizeLookup(host))
 }

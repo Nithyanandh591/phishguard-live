@@ -9,6 +9,12 @@ import type { BloomFilter } from './bloom'
 import { infer as inferClient } from './inferenceClient'
 import { isTopSite } from './topSites'
 
+let startupReady: Promise<unknown> = Promise.resolve()
+
+export function setStartupReady(p: Promise<unknown>): void {
+  startupReady = p
+}
+
 export interface PipelineDependencies {
   canonicalize: (url: string) => CanonicalUrl
   features: (url: string) => Float32Array
@@ -47,6 +53,7 @@ let defaultBloom: Pick<BloomFilter, 'has'> = { has: () => false }
 export function setPipelineBloom(filter: BloomFilter): void { defaultBloom = filter }
 
 export async function runPipeline(url: string, deps: PipelineDependencies = defaultPipelineDependencies): Promise<PipelineResult> {
+  await startupReady
   if (url === 'warning.html' || skippedScheme.test(url)) return { skipped: true }
   const canonicalTimer = startTimer('pipeline.canonicalize')
   const parsed = deps.canonicalize(url)
