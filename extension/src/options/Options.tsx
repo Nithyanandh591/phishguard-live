@@ -28,15 +28,18 @@ function HostSection({
   title,
   description,
   hosts,
+  otherHosts,
   onAdd,
   onRemove,
 }: {
   title: string
   description: string
   hosts: string[]
+  otherHosts: string[]
   onAdd: (host: string) => Promise<boolean>
   onRemove: (host: string) => Promise<boolean>
 }) {
+  const slug = title.toLowerCase().replace(/\s+/g, '-')
   const [hostInput, setHostInput] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -46,7 +49,7 @@ function HostSection({
     event.preventDefault()
     setError('')
     setNotice('')
-    const result = checkHostInput(hostInput, hosts)
+    const result = checkHostInput(hostInput, hosts, otherHosts)
     if (!result.ok) {
       setError(result.message)
       return
@@ -78,12 +81,12 @@ function HostSection({
   }
 
   return (
-    <section className="card" aria-labelledby={`${title}-heading`}>
-      <h2 id={`${title}-heading`}>{title}</h2>
+    <section className="card" id={`${slug}-section`} aria-labelledby={slug}>
+      <h2 id={slug}>{title}</h2>
       <p>{description}</p>
       <form className="host-form" onSubmit={(event) => { void addHost(event) }}>
-        <label className="sr-only" htmlFor={`${title}-host`}>Hostname</label>
-        <input id={`${title}-host`} value={hostInput} onChange={(event) => setHostInput(event.target.value)} placeholder="example.com" disabled={pending} />
+        <label className="sr-only" htmlFor={`${slug}-host`}>Hostname</label>
+        <input id={`${slug}-host`} value={hostInput} onChange={(event) => setHostInput(event.target.value)} placeholder="example.com" disabled={pending} />
         <button type="submit" disabled={pending}>{pending ? 'Working…' : 'Add host'}</button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
@@ -116,7 +119,7 @@ function HistorySection({ entries, onClear }: { entries: HistoryEntry[]; onClear
 
   return (
     <section className="card history" aria-labelledby="history-heading">
-      <div className="section-heading"><div><h2 id="history-heading">History</h2><p>Recent URL checks stored on this device.</p></div><button className="secondary" type="button" disabled={pending || entries.length === 0} onClick={() => { setError(''); setConfirmingClear(true) }}>Clear history</button></div>
+      <div className="section-heading"><div><h2 id="history-heading">History</h2><p>Recent warnings and blocks stored on this device.</p></div><button className="secondary" type="button" disabled={pending || entries.length === 0} onClick={() => { setError(''); setConfirmingClear(true) }}>Clear history</button></div>
       {confirmingClear && <div className="clear-confirmation" role="group" aria-label="Confirm clearing history"><p>Clear all PhishGuard history? This cannot be undone.</p><button className="secondary" type="button" disabled={pending} onClick={() => setConfirmingClear(false)}>Cancel</button><button type="button" disabled={pending} onClick={() => { void clear() }}>{pending ? 'Clearing…' : 'Confirm clear'}</button></div>}
       {error && <p className="error" role="alert">{error}</p>}
       {entries.length === 0 ? <p className="muted">No history yet.</p> : (
@@ -215,8 +218,8 @@ export default function Options() {
         </div>
       </section>
       <div className="columns">
-        <HostSection title="Trusted sites" description="Trusted hosts are allowed without phishing warnings." hosts={trustedHosts} onAdd={(host) => updateHosts('trusted', host, false)} onRemove={(host) => updateHosts('trusted', host, true)} />
-        <HostSection title="Blocked sites" description="Blocked hosts are treated as unsafe." hosts={blockedHosts} onAdd={(host) => updateHosts('blocked', host, false)} onRemove={(host) => updateHosts('blocked', host, true)} />
+        <HostSection title="Trusted sites" description="Trusted hosts are allowed without phishing warnings." hosts={trustedHosts} otherHosts={blockedHosts} onAdd={(host) => updateHosts('trusted', host, false)} onRemove={(host) => updateHosts('trusted', host, true)} />
+        <HostSection title="Blocked sites" description="Blocked hosts are treated as unsafe." hosts={blockedHosts} otherHosts={trustedHosts} onAdd={(host) => updateHosts('blocked', host, false)} onRemove={(host) => updateHosts('blocked', host, true)} />
       </div>
       <HistorySection entries={history} onClear={clearStoredHistory} />
     </main>

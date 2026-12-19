@@ -28,6 +28,39 @@ describe('checkHostInput', () => {
     expect(checkHostInput('192.0.2.1', [])).toEqual({ ok: true, host: '192.0.2.1' })
   })
 
+  it.each(['com', 'co.uk', 'github.io'])('rejects public suffix %s', (host) => {
+    expect(checkHostInput(host, [])).toEqual({
+      ok: false,
+      message: 'Enter a specific site, not a whole domain ending like .com.',
+    })
+  })
+
+  it.each(['example.com', 'me.github.io', '192.168.1.5', 'localhost'])('accepts specific host %s', (host) => {
+    expect(checkHostInput(host, [])).toEqual({ ok: true, host })
+  })
+
+  it('strips one trailing dot before returning the host', () => {
+    expect(checkHostInput('example.com.', [])).toEqual({ ok: true, host: 'example.com' })
+  })
+
+  it('treats a host with a trailing dot as a duplicate', () => {
+    expect(checkHostInput('example.com.', ['example.com'])).toEqual({
+      ok: false,
+      message: 'That hostname is already listed.',
+    })
+  })
+
+  it('rejects a host present in the other list', () => {
+    expect(checkHostInput('example.com', [], ['example.com.'])).toEqual({
+      ok: false,
+      message: 'That site is in your other list. Remove it there first.',
+    })
+  })
+
+  it('accepts a host absent from the other list', () => {
+    expect(checkHostInput('example.com', [], ['other.example'])).toEqual({ ok: true, host: 'example.com' })
+  })
+
   it('allows encoded whitespace in the URL path while validating the hostname', () => {
     expect(checkHostInput('https://example.com/some%20path', [])).toEqual({ ok: true, host: 'example.com' })
   })
