@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { handleNavigation } from './navigationHandler'
+import { forgetNavigation, handleNavigation } from './navigationHandler'
 import { runPipeline } from './pipeline'
 import { clearLatestUrlVerdict, removeLatestPageVerdict, setLatestUrlVerdict } from './storage'
 
@@ -92,5 +92,85 @@ describe('navigation verdict handling', () => {
 
     expect(runPipeline).not.toHaveBeenCalled()
     expect(clearLatestUrlVerdict).not.toHaveBeenCalled()
+  })
+
+  it('does not redirect when a newer navigation starts on the same tab', async () => {
+    let releaseFirst!: () => void
+    const slow = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+
+    vi.mocked(runPipeline)
+      .mockImplementationOnce(async () => {
+        await slow
+        return {
+          skipped: false,
+          signal: {
+            type: 'URL_VERDICT',
+            version: 1,
+            verdict: 'block',
+            score: 0.9,
+            reasons: ['URL_MODEL_HIGH'],
+            url: 'https://a.example/',
+            timestamp: 100,
+          },
+        }
+      })
+      .mockResolvedValueOnce({ skipped: true })
+
+    const first = handleNavigation({
+      tabId: 3,
+      frameId: 0,
+      url: 'https://a.example/',
+      timeStamp: 100,
+    })
+
+    await handleNavigation({
+      tabId: 3,
+      frameId: 0,
+      url: 'https://b.example/',
+      timeStamp: 200,
+    })
+
+    releaseFirst()
+    await first
+
+    expect(chrome.tabs.update).not.toHaveBeenCalled()
+  })
+
+  it('does not redirect a pending navigation after its tab tracking is cleared', async () => {
+    let releasePipeline!: () => void
+    const slow = new Promise<void>((resolve) => {
+      releasePipeline = resolve
+    })
+
+    vi.mocked(runPipeline).mockImplementationOnce(async () => {
+      await slow
+      return {
+        skipped: false,
+        signal: {
+          type: 'URL_VERDICT',
+          version: 1,
+          verdict: 'block',
+          score: 0.9,
+          reasons: ['URL_MODEL_HIGH'],
+          url: 'https://example.test/',
+          timestamp: 100,
+        },
+      }
+    })
+
+    const pending = handleNavigation({
+      tabId: 3,
+      frameId: 0,
+      url: 'https://example.test/',
+      timeStamp: 100,
+    })
+
+    forgetNavigation(3)
+    releasePipeline()
+    await pending
+
+    expect(chrome.tabs.update).not.toHaveBeenCalled()
   })
 })
