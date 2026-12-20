@@ -117,6 +117,7 @@ describe('navigation verdict handling', () => {
         }
       })
       .mockResolvedValueOnce({ skipped: true })
+      vi.mocked(setLatestUrlVerdict).mockResolvedValue(true)
 
     const first = handleNavigation({
       tabId: 3,
@@ -135,6 +136,10 @@ describe('navigation verdict handling', () => {
     releaseFirst()
     await first
 
+    expect(runPipeline).toHaveBeenCalledTimes(2)
+    expect(runPipeline).toHaveBeenNthCalledWith(1, 'https://a.example/')
+    expect(runPipeline).toHaveBeenNthCalledWith(2, 'https://b.example/')
+    expect(setLatestUrlVerdict).not.toHaveBeenCalled()
     expect(chrome.tabs.update).not.toHaveBeenCalled()
   })
 
@@ -159,14 +164,17 @@ describe('navigation verdict handling', () => {
         },
       }
     })
-
+    vi.mocked(setLatestUrlVerdict).mockResolvedValue(true)
     const pending = handleNavigation({
       tabId: 3,
       frameId: 0,
       url: 'https://example.test/',
       timeStamp: 100,
     })
-
+    await vi.waitFor(() => {
+      expect(runPipeline).toHaveBeenCalledOnce()
+    })
+    expect(runPipeline).toHaveBeenCalledWith('https://example.test/')
     forgetNavigation(3)
     releasePipeline()
     await pending

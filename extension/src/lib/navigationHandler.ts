@@ -46,6 +46,7 @@ export async function handleNavigation(details: NavigationDetails): Promise<void
 
     if (result.skipped) {
       await clearLatestUrlVerdict(details.tabId, details.timeStamp)
+      if (!isCurrent()) return
       await removeLatestPageVerdict(details.tabId)
       return
     }
