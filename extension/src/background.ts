@@ -13,7 +13,7 @@ import { setPipelineBloom, setStartupReady } from "./lib/pipeline";
 import { loadBlocklist } from "./lib/bloom";
 import { loadTopSites } from "./lib/topSites";
 import { getAllTimingStats } from "./lib/timing";
-import { handleNavigation } from "./lib/navigationHandler";
+import { forgetNavigation, handleNavigation } from "./lib/navigationHandler";
 import {
   getHttpUrlHost,
   isProceedAnywayMessage,
@@ -191,6 +191,7 @@ chrome.webNavigation.onHistoryStateUpdated.addListener((details) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   pageVerdictQueues.delete(tabId);
+  forgetNavigation(tabId);
   void removeLatestUrlVerdict(tabId);
   void removeLatestPageVerdict(tabId);
 });

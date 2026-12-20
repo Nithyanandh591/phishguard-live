@@ -1,3 +1,4 @@
+
 import { runPipeline } from './pipeline'
 import {
   clearLatestUrlVerdict,
@@ -13,6 +14,12 @@ export interface NavigationDetails {
   timeStamp: number
 }
 
+const latestNavigation = new Map<number, number>()
+
+export function forgetNavigation(tabId: number): void {
+  latestNavigation.delete(tabId)
+}
+
 function isWarningPage(url: string): boolean {
   try {
     const target = new URL(url)
@@ -24,22 +31,36 @@ function isWarningPage(url: string): boolean {
 
 export async function handleNavigation(details: NavigationDetails): Promise<void> {
   if (details.frameId !== 0) return
-  // Keep the verdict for the warning page that this worker just opened; its `url` parameter
-  // is how the popup relates that extension page back to the checked destination.
+
+  latestNavigation.set(details.tabId, details.timeStamp)
+  const isCurrent = () => latestNavigation.get(details.tabId) === details.timeStamp
+
+  // Preserve the verdict for the warning page opened by this worker.
   if (isWarningPage(details.url)) return
 
   try {
     await removeLatestPageVerdict(details.tabId)
+
     const result = await runPipeline(details.url)
+    if (!isCurrent()) return
+
     if (result.skipped) {
       await clearLatestUrlVerdict(details.tabId, details.timeStamp)
+      if (!isCurrent()) return
       await removeLatestPageVerdict(details.tabId)
       return
     }
+
     if (!result.signal || result.signal.type !== 'URL_VERDICT') return
-    const signal: StoredUrlVerdict = { ...result.signal, type: 'URL_VERDICT', navStartedAt: details.timeStamp }
+
+    const signal: StoredUrlVerdict = {
+      ...result.signal,
+      type: 'URL_VERDICT',
+      navStartedAt: details.timeStamp,
+    }
+
     const stored = await setLatestUrlVerdict(details.tabId, signal)
-    if (!stored || signal.verdict !== 'block') return
+    if (!stored || signal.verdict !== 'block' || !isCurrent()) return
 
     const params = new URLSearchParams({
       url: details.url,
@@ -47,7 +68,12 @@ export async function handleNavigation(details: NavigationDetails): Promise<void
       score: String(signal.score),
       reasons: signal.reasons.join(','),
     })
-    await chrome.tabs.update(details.tabId, { url: chrome.runtime.getURL(`warning.html?${params.toString()}`) })
+
+    if (!isCurrent()) return
+
+    await chrome.tabs.update(details.tabId, {
+      url: chrome.runtime.getURL(`warning.html?${params.toString()}`),
+    })
   } catch (error: unknown) {
     console.warn('PhishGuard navigation check failed open.', error)
   }
