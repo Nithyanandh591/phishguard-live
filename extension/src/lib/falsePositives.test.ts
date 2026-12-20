@@ -80,10 +80,21 @@ describe('legitimate URL false-positive regressions', () => {
     expect(result.signal?.reasons).toContain(reason)
   })
 
-  it('uses the real exact-match top-site guard when seeded', async () => {
+  it('allows exact top sites despite Bloom hits and high inference scores', async () => {
     setLoadedTopSites(new Set(['example.com']))
-    const deps = dependencies(isTopSite)
-    expect((await runPipeline('https://example.com/', deps)).signal).toMatchObject({ verdict: 'allow', reasons: [] })
-    expect(isTopSite('sub.example.com')).toBe(false)
+
+    const deps = {
+      ...dependencies(isTopSite),
+      bloom: { has: () => true },
+      infer: async () => ({ ok: true, score: 0.95 }),
+    }
+
+    expect(
+      (await runPipeline('https://example.com/', deps)).signal,
+    ).toMatchObject({ verdict: 'allow', reasons: [] })
+
+    expect(
+      (await runPipeline('https://other-site.test/', deps)).signal?.verdict,
+    ).toBe('block')
   })
 })

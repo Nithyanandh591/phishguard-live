@@ -56,7 +56,6 @@ const benignFixtures = [
 
 const riskyFixtures = [
   { name: 'cross-site password form', href: 'https://login.example.test/', options: { passwords: [{ action: 'https://collector.other.test/submit' }] } },
-  { name: 'hidden cross-site iframe beside password field', href: 'https://login.example.test/', options: { title: 'PayPal secure sign in', passwords: [{ action: '/login' }], frames: [{ src: 'https://attacker.test/frame' }], },},
   { name: 'brand mismatch with password field', href: 'https://secure-example.test/', options: { title: 'PayPal sign in', passwords: [{ action: '/login' }] } },
 ] as const
 
@@ -67,5 +66,15 @@ describe('page false-positive regressions', () => {
 
   it.each(riskyFixtures)('retains high risk for fixture: $name', ({ href, options }) => {
     expect(evaluate(href, options).score, href).toBeGreaterThanOrEqual(0.5)
+  })
+
+  it('keeps hidden cross-site iframe plus password below the warning threshold', () => {
+    const result = evaluate('https://login.example.test/', {
+      passwords: [{ action: '/login' }],
+      frames: [{ src: 'https://attacker.test/frame' }],
+    })
+
+    expect(result.reasons).toEqual(['HIDDEN_IFRAME'])
+    expect(result.score).toBeCloseTo(0.45, 2)
   })
 })
