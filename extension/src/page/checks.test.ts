@@ -309,7 +309,8 @@ describe('page checks', () => {
     } as unknown as Document, new URL('https://example.com/') as unknown as Location)
 
     expect(result.reasons).toContain('HIDDEN_IFRAME')
-    expect(result.score).toBeGreaterThanOrEqual(0.5)
+    expect(result.score).toBeCloseTo(0.45)
+    expect(result.score).toBeLessThan(0.5)
   })
 
   it('ignores insecure login on IPv6 localhost', () => {

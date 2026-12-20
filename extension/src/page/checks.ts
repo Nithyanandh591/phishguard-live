@@ -170,7 +170,7 @@ export function checkPage(doc: Document, location: Location): PageChecksResult {
   let score = reasons.reduce((sum, r) => sum + weight(r), 0)
 
   if (crossSiteHiddenFrame && hasPasswordField) {
-    score += 0.35
+    score += 0.25
   }
 
   score = Math.min(1, score)
