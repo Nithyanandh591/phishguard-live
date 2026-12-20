@@ -22,6 +22,7 @@ import {
   type Verdict,
 } from "./lib/messages";
 import { canonicalizeUrl } from "./lib/canonicalize";
+import { combineVerdicts } from "./lib/combined";
 import config from "@shared/config.json";
 
 console.log("PhishGuard Live service worker started");
@@ -259,13 +260,10 @@ async function updateBadge(tabId: number): Promise<void> {
       currentDestination !== null &&
       canonicalizeUrl(page.url).valid &&
       canonicalizeUrl(page.url).canonical === currentDestination
-    const rank = { allow: 0, warn: 1, block: 2 } as const
-    const worst = Math.max(
-      rank[urlValid ? url.verdict : 'allow'],
-      pageValid ? rank[page.verdict] : 0,
-    )
+    const combined = combineVerdicts(urlValid ? url : null, pageValid ? page : null)
+    const verdict = combined?.verdict ?? 'allow'
 
-    if (worst === 0) {
+    if (verdict === 'allow') {
       await chrome.action.setBadgeText({ tabId, text: '' })
       return
     }
@@ -273,7 +271,7 @@ async function updateBadge(tabId: number): Promise<void> {
     await chrome.action.setBadgeText({ tabId, text: '!' })
     await chrome.action.setBadgeBackgroundColor({
       tabId,
-      color: worst === 2 ? '#C62828' : '#E69500',
+      color: verdict === 'block' ? '#C62828' : '#E69500',
     })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error)
