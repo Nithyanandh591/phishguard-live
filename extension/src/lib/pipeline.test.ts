@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CanonicalUrl } from './canonicalize'
 import type { PipelineDependencies } from './pipeline'
 import type { Sensitivity } from './storage'
-import { runPipeline } from './pipeline'
+import { runPipeline, setStartupReady } from './pipeline'
 
 const parsed: CanonicalUrl = {
   original: 'https://example.com/', valid: true, canonical: 'https://example.com/', scheme: 'https',
@@ -31,6 +31,29 @@ beforeEach(() => {
 })
 
 describe('navigation pipeline', () => {
+  it('waits for startup readiness before running pipeline checks', async () => {
+    let resolveReadiness!: () => void
+    setStartupReady(new Promise<void>((resolve) => { resolveReadiness = resolve }))
+    try {
+      let finished = false
+      const resultPromise = runPipeline(parsed.original, deps).then((result) => {
+        finished = true
+        return result
+      })
+
+      await Promise.resolve()
+      expect(finished).toBe(false)
+      expect(deps.canonicalize).not.toHaveBeenCalled()
+
+      resolveReadiness()
+      const result = await resultPromise
+      expect(result.skipped).toBe(false)
+      expect(deps.canonicalize).toHaveBeenCalledOnce()
+    } finally {
+      setStartupReady(Promise.resolve())
+    }
+  })
+
   it('skips internal and non-web schemes without looking up state', async () => {
     for (const url of ['chrome://settings', 'chrome-extension://id/page', 'about:blank', 'file:///tmp/a', 'data:text/plain,x', 'blob:https://a/id', 'warning.html']) {
       expect(await runPipeline(url, deps)).toEqual({ skipped: true })
