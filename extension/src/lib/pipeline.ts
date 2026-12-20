@@ -46,8 +46,12 @@ export const defaultPipelineDependencies: PipelineDependencies = {
 let defaultBloom: Pick<BloomFilter, 'has'> = { has: () => false }
 export function setPipelineBloom(filter: BloomFilter): void { defaultBloom = filter }
 
+let startupReady: Promise<void> = Promise.resolve()
+export function setStartupReady(ready: Promise<void>): void { startupReady = ready }
+
 export async function runPipeline(url: string, deps: PipelineDependencies = defaultPipelineDependencies): Promise<PipelineResult> {
   if (url === 'warning.html' || skippedScheme.test(url)) return { skipped: true }
+  await startupReady
   const canonicalTimer = startTimer('pipeline.canonicalize')
   const parsed = deps.canonicalize(url)
   canonicalTimer()

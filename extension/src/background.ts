@@ -9,7 +9,7 @@ import {
 } from "./lib/storage";
 import { infer } from "./lib/inferenceClient";
 import { isContentScriptSender, isExtensionSender } from "./lib/sender";
-import { setPipelineBloom } from "./lib/pipeline";
+import { setPipelineBloom, setStartupReady } from "./lib/pipeline";
 import { loadBlocklist } from "./lib/bloom";
 import { loadTopSites } from "./lib/topSites";
 import { getAllTimingStats } from "./lib/timing";
@@ -30,7 +30,7 @@ const BYPASS_DURATION_MS = 5 * 60 * 1000;
 
 const MAX_URL_LENGTH = 2048;
 
-void loadBlocklist()
+const blocklistLoad = loadBlocklist()
   .then(setPipelineBloom)
   .catch((error: unknown) => {
     console.warn(
@@ -39,7 +39,32 @@ void loadBlocklist()
     )
   })
 
-void loadTopSites()
+const topSitesLoad = loadTopSites().catch((error: unknown) => {
+  console.warn('PhishGuard top sites failed to load; continuing without them.', error)
+})
+const STARTUP_READINESS_TIMEOUT_MS = 3000
+
+let startupDone = false
+
+const loads = Promise.all([blocklistLoad, topSitesLoad]).then(() => {
+  startupDone = true
+})
+
+setStartupReady(
+  Promise.race([
+    loads,
+    new Promise<void>((resolve) =>
+      setTimeout(() => {
+        if (!startupDone) {
+          console.warn(
+            `PhishGuard startup data not ready after ${STARTUP_READINESS_TIMEOUT_MS} ms; continuing with what has loaded.`,
+          )
+        }
+        resolve()
+      }, STARTUP_READINESS_TIMEOUT_MS),
+    ),
+  ]),
+)
 
 async function handleProceedAnyway(
   message: unknown,
