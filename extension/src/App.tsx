@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import config from '@shared/config.json'
 import { loadActivePageStatus, subscribeToTabVerdictChanges, type PageStatus } from './lib/pageStatus'
 import { getReasonMessage } from './lib/reasonMessages'
+import { combineVerdicts } from './lib/combined'
 
 interface TestInferenceResponse {
   ok: boolean
@@ -38,9 +39,20 @@ function PageStatusPanel() {
   if (status.kind === 'unavailable') return <section aria-labelledby="status-heading"><h2 id="status-heading">Page status</h2><p>Status unavailable</p></section>
   if (status.kind === 'empty') return <section aria-labelledby="status-heading"><h2 id="status-heading">Page status</h2><p>No data yet</p></section>
   const { signal } = status
+  const combined = combineVerdicts(signal, status.pageSignal)
   return (
     <section aria-labelledby="status-heading">
       <h2 id="status-heading">Page status</h2>
+      {combined && <>
+        <h3>Combined verdict</h3>
+        <p className={`verdict verdict-${combined.verdict}`}>{combined.verdict}</p>
+        <p>Risk score: {combined.score.toFixed(3)}</p>
+        {combined.escalated && <p>Two checks flagged this page</p>}
+        {combined.reasons.length > 0
+          ? <ul>{combined.reasons.map((reason) => <li key={reason}>{getReasonMessage(reason)}</li>)}</ul>
+          : <p>No risk reasons were reported.</p>}
+      </>}
+      <h3>URL verdict</h3>
       <p className={`verdict verdict-${signal.verdict}`}>{signal.verdict}</p>
       <p>Risk score: {signal.score.toFixed(3)}</p>
       {signal.reasons.length > 0
