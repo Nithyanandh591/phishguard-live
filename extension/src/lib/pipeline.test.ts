@@ -68,19 +68,28 @@ describe('navigation pipeline', () => {
     expect(deps.appendHistory).toHaveBeenCalledWith(expect.objectContaining({ verdict: 'allow', reasons: [] }))
   })
 
-  it('applies temporary bypass before allowlists and logs nothing for allow', async () => {
+  it('gives temporary bypass priority over allowlists and blocklists', async () => {
     vi.mocked(deps.getTemporaryBypass).mockResolvedValue({ host: parsed.host })
+    vi.mocked(deps.getTrustedHosts).mockResolvedValue(['example.com'])
+    vi.mocked(deps.getBlockedHosts).mockResolvedValue(['example.com'])
+
     expect((await runPipeline(parsed.original, deps)).signal?.verdict).toBe('allow')
-    expect(deps.getTrustedHosts).not.toHaveBeenCalled()
+    expect(deps.getTemporaryBypass).toHaveBeenCalledOnce()
+    expect(deps.getTrustedHosts).toHaveBeenCalledOnce()
+    expect(deps.getBlockedHosts).toHaveBeenCalledOnce()
     expect(deps.infer).not.toHaveBeenCalled()
     expect(deps.appendHistory).not.toHaveBeenCalled()
   })
 
-  it('applies user allowlist before blocklist', async () => {
+  it('applies user allowlist before blocklist when both contain the host', async () => {
     vi.mocked(deps.getTrustedHosts).mockResolvedValue(['example.com'])
     vi.mocked(deps.getBlockedHosts).mockResolvedValue(['example.com'])
+
     expect((await runPipeline(parsed.original, deps)).signal?.verdict).toBe('allow')
-    expect(deps.getBlockedHosts).not.toHaveBeenCalled()
+    expect(deps.getTemporaryBypass).toHaveBeenCalledOnce()
+    expect(deps.getTrustedHosts).toHaveBeenCalledOnce()
+    expect(deps.getBlockedHosts).toHaveBeenCalledOnce()
+    expect(deps.infer).not.toHaveBeenCalled()
   })
 
   it('blocks user blocklist and Bloom hits as known phishing', async () => {

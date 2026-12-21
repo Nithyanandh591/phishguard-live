@@ -65,17 +65,17 @@ export async function runPipeline(url: string, deps: PipelineDependencies = defa
     await save(signal, deps)
     return { skipped: false, signal }
   }
-  const bypassTimer = startTimer('pipeline.bypass')
-  const bypass = await deps.getTemporaryBypass(host)
-  bypassTimer()
+  const listsTimer = startTimer('pipeline.lists')
+  const [bypass, trusted, blocked] = await Promise.all([
+    deps.getTemporaryBypass(host),
+    deps.getTrustedHosts(),
+    deps.getBlockedHosts(),
+  ])
+  listsTimer()
+
+  // Preserve decision priority: bypass → allowlist → blocklist.
   if (bypass) return simple('allow', [])
-  const allowTimer = startTimer('pipeline.allowlist')
-  const trusted = await deps.getTrustedHosts()
-  allowTimer()
   if (trusted.some((entry) => host === entry || host.endsWith(`.${entry}`))) return simple('allow', [])
-  const blockTimer = startTimer('pipeline.blocklist')
-  const blocked = await deps.getBlockedHosts()
-  blockTimer()
   if (blocked.some((entry) => host === entry || host.endsWith(`.${entry}`))) return simple('block', ['KNOWN_PHISHING'], 1)
   const topSitesTimer = startTimer('pipeline.topsites')
   const topSite = deps.isTopSite(host)
