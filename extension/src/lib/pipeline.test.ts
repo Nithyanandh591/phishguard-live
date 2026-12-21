@@ -70,7 +70,7 @@ describe('navigation pipeline', () => {
 
   it('gives temporary bypass priority over allowlists and blocklists', async () => {
     vi.mocked(deps.getTemporaryBypass).mockResolvedValue({ host: parsed.host })
-    vi.mocked(deps.getTrustedHosts).mockResolvedValue(['example.com'])
+    vi.mocked(deps.getTrustedHosts).mockResolvedValue([])
     vi.mocked(deps.getBlockedHosts).mockResolvedValue(['example.com'])
 
     expect((await runPipeline(parsed.original, deps)).signal?.verdict).toBe('allow')
@@ -82,6 +82,7 @@ describe('navigation pipeline', () => {
   })
 
   it('applies user allowlist before blocklist when both contain the host', async () => {
+    vi.mocked(deps.getTemporaryBypass).mockResolvedValue(null)
     vi.mocked(deps.getTrustedHosts).mockResolvedValue(['example.com'])
     vi.mocked(deps.getBlockedHosts).mockResolvedValue(['example.com'])
 
