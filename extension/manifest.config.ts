@@ -3,7 +3,7 @@ import { defineManifest } from '@crxjs/vite-plugin'
 export default defineManifest({
   manifest_version: 3,
   name: 'PhishGuard Live',
-  version: '0.1.0',
+  version: '0.2.0',
   action: { default_popup: 'index.html' },
   options_ui: { page: 'options.html', open_in_tab: true },
   content_scripts: [{
